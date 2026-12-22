@@ -484,6 +484,49 @@
         }
       }
     },
+    "/api/realestate/listings/{id}/unit": {
+      "put": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Put a listing in an Organization unit (path /{root}/.../{unit}, 32-digit ids), or take it out with null.",
+        "operationId": "RealEstate_SetListingUnit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/leads": {
       "get": {
         "tags": [
@@ -1573,6 +1616,19 @@
           "isSponsored": {
             "type": "boolean",
             "default": false
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "unitPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2251,6 +2307,33 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "UnitChange": {
+        "required": [
+          "version",
+          "unitId",
+          "unitPath"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "unitPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }
