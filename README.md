@@ -268,7 +268,10 @@ and 5 of each other kind. The first photo is the cover. A closed or canceled lis
 
 The public pages (T2) now show the cover on each result card, and on a listing the photos (gallery), the floor plan, links to brochures and
 360 tours, and an **OpenStreetMap link** for its coordinates (no script, no key, no tiles loaded by the page). The JSON-LD gains `image`,
-`geo` and `hasMap`. Not yet: managing media in the Blazor page, an interactive map and the XR tab (they need script, so they belong in the
-client app, not the script-free public pages).
+`geo` and `hasMap`. In the Blazor listing form (phase T3, second part): latitude and longitude are editable, with an "Open in OpenStreetMap" link, and an
+open listing has a **Photos and files** section: add files with the host's asset picker (`picker:asset`, public files only, images and PDFs; a
+`.pdf` becomes a brochure), set each file's kind and caption, reorder, remove, and save with the version read.
+Not yet: an interactive map and the XR tab (floor plans, 360 rooms). MudTail's OpenStreetMap plugin is still a prototype branch in Platform
+(not in a release), so the page links to OpenStreetMap instead of loading a map.
 
 

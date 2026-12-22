@@ -167,6 +167,27 @@
             <input id="mn-address" class="mud-input-slot" dir="auto" @bind="_form.UnparsedAddress" maxlength="300" />
           </div>
         </div>
+        <div class="mn-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-lat">@L["Latitude"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-lat" class="mud-input-slot" dir="ltr" inputmode="decimal" @bind="_form.Latitude" @bind:culture="System.Globalization.CultureInfo.InvariantCulture" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-lon">@L["Longitude"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-lon" class="mud-input-slot" dir="ltr" inputmode="decimal" @bind="_form.Longitude" @bind:culture="System.Globalization.CultureInfo.InvariantCulture" />
+            </div>
+          </div>
+          @if (MapLink(_form) is { } map)
+          {
+            <div class="mud-input-control">
+              <span class="mud-input-label">@L["Map"]</span>
+              <a id="mn-map" href="@map" target="_blank" rel="noopener noreferrer">@L["Open in OpenStreetMap"]</a>
+            </div>
+          }
+        </div>
         <div class="mud-input-control">
           <label class="mud-input-label" for="mn-remarks">@L["Description"]</label>
           <div class="mud-input-wrapper">
@@ -196,6 +217,42 @@
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
         </div>
       </form>
+      @if (_form.Id is not null)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Photos and files"]</h3>
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["The first photo is the cover. Only public files can be used; the listing page shows them as they are."]</p>
+        @if (_form.Media.Count > 0)
+        {
+          <ul class="mn-media">
+            @for (var i = 0; i < _form.Media.Count; i++)
+            {
+              var index = i;
+              var row = _form.Media[i];
+              <li class="mn-media-row">
+                <select class="mud-input-slot" aria-label="@L["Kind"]" @bind="row.Kind">
+                  @foreach (var kind in MediaKinds)
+                  {
+                    <option value="@kind.Key">@L[kind.Value]</option>
+                  }
+                </select>
+                <input class="mud-input-slot" dir="auto" maxlength="200" placeholder="@L["Caption"]" aria-label="@L["Caption"]" @bind="row.Caption" />
+                <span class="mn-muted mn-media-url" dir="ltr">@row.Url</span>
+                <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" aria-label="@L["Move up"]" @onclick="() => MoveMedia(index, -1)" disabled="@(index == 0)">↑</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" aria-label="@L["Move down"]" @onclick="() => MoveMedia(index, 1)" disabled="@(index == _form.Media.Count - 1)">↓</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" aria-label="@L["Remove"]" @onclick="() => RemoveMedia(index)">✕</button>
+              </li>
+            }
+          </ul>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["No photos or files yet."]</p>
+        }
+        <div class="mn-row-actions">
+          <button type="button" id="mn-add-media" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="AddMediaAsync" disabled="@Busy">@L["Add files"]</button>
+          <button type="button" id="mn-save-media" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveMediaAsync" disabled="@Busy">@L["Save photos and files"]</button>
+        </div>
+      }
       @if (_form.History.Count > 0)
       {
         <h3 class="mud-typography mud-typography-subtitle1">@L["Price history"]</h3>
@@ -238,6 +295,7 @@
     public int Status { get; init; }
     public IReadOnlyList<int> NextStatuses { get; init; } = [];
     public IReadOnlyList<PriceChangeDto> History { get; init; } = [];
+    public List<MediaRow> Media { get; init; } = [];
     public string Title { get; set; } = "";
     public int Purpose { get; set; }
     public string PropertyType { get; set; } = "Residential";
@@ -256,10 +314,72 @@
     // What the form does not edit yet, kept so a save does not lose it.
     public int? YearBuilt { get; init; }
     public bool? Furnished { get; init; }
-    public double? Latitude { get; init; }
-    public double? Longitude { get; init; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public DateTimeOffset? ExpirationDate { get; init; }
     public Guid? PostPublicId { get; init; }
+  }
+
+  private sealed class MediaRow
+  {
+    public int Kind { get; set; }
+    public string Url { get; init; } = "";
+    public string? AssetId { get; init; }
+    public string? Caption { get; set; }
+  }
+
+  // The kinds of the API (MediaKind), with the texts the page shows.
+  private static readonly IReadOnlyList<KeyValuePair<int, string>> MediaKinds =
+  [
+    new(0, "Photo"), new(1, "Floor plan"), new(2, "Brochure"), new(3, "360 tour"),
+  ];
+
+  /// <summary>An OpenStreetMap link for the coordinates, or null without both (the page loads no map of its own).</summary>
+  private static string? MapLink(ListingForm f) =>
+    f is { Latitude: { } lat, Longitude: { } lon } && lat is >= -90 and <= 90 && lon is >= -180 and <= 180
+      ? FormattableString.Invariant($"https://www.openstreetmap.org/?mlat={lat:0.######}&mlon={lon:0.######}#map=17/{lat:0.######}/{lon:0.######}")
+      : null;
+
+  private async Task AddMediaAsync()
+  {
+    if (_form is null) return;
+    var form = _form;
+    await RunAsync(async () =>
+    {
+      var picked = await Dialogs.PickAsync(PickerCapabilities.Asset, new PickerParameters(Multiple: true, Accept: "image/*,.pdf", PublicOnly: true));
+      if (picked is null) return;
+      var skipped = 0;
+      foreach (var item in picked.Items)
+      {
+        if (string.IsNullOrWhiteSpace(item.Url)) { skipped++; continue; } // not public: no address to show
+        var kind = item.Text.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+        form.Media.Add(new MediaRow { Kind = kind, Url = item.Url, AssetId = item.Id, Caption = null });
+      }
+      if (skipped > 0) await MudTail.ToastAsync(L["{0} files were left out: they have no public address.", skipped], "warning");
+    });
+  }
+
+  private void MoveMedia(int index, int by)
+  {
+    if (_form is null) return;
+    var to = index + by;
+    if (to < 0 || to >= _form.Media.Count) return;
+    (_form.Media[index], _form.Media[to]) = (_form.Media[to], _form.Media[index]);
+  }
+
+  private void RemoveMedia(int index) => _form?.Media.RemoveAt(index);
+
+  private async Task SaveMediaAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var form = _form;
+    var items = form.Media.Select(m => new MediaInput { Kind = m.Kind, Url = m.Url, AssetId = m.AssetId, Caption = Blank(m.Caption) }).ToList();
+    await RunAsync(async () =>
+    {
+      var saved = await Api.SetListingMediaAsync(id, new MediaEdit { Version = form.Version, Items = items });
+      await MudTail.ToastAsync(L["Photos and files of listing #{0} saved.", id], "success");
+      _form = ToForm(saved);
+    }, then: LoadAsync);
   }
 
   private IReadOnlyList<object> Columns =>
@@ -371,6 +491,7 @@
     Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, LocationId = d.LocationId, UnparsedAddress = d.UnparsedAddress,
     PublicRemarks = d.PublicRemarks, YearBuilt = d.YearBuilt, Furnished = d.Furnished, Latitude = d.Latitude,
     Longitude = d.Longitude, ExpirationDate = d.ExpirationDate, PostPublicId = d.PostPublicId,
+    Media = [.. d.Media.OrderBy(m => m.SortOrder).Select(m => new MediaRow { Kind = m.Kind, Url = m.Url, AssetId = m.AssetId, Caption = m.Caption })],
   };
 
   private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

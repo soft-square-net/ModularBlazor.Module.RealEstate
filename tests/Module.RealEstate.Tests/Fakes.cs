@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Localization;
+using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Share.All.Localization;
@@ -12,6 +13,9 @@ public abstract class RealEstateTestContext : BunitContext
 {
     protected FakeApi Api { get; } = new();
 
+    /// <summary>The host's dialogs: a test says what the picker answers.</summary>
+    protected IModuleDialogs Dialogs { get; } = Substitute.For<IModuleDialogs>();
+
     protected RealEstateTestContext()
     {
         // The host's localizer: each assembly's embedded i18n/{culture}.json, keys are the English texts.
@@ -20,6 +24,7 @@ public abstract class RealEstateTestContext : BunitContext
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(Api) { BaseAddress = new Uri("http://localhost/") });
         Services.AddSingleton(factory);
         Services.AddScoped<MudTailRuntime>();
+        Services.AddSingleton(Dialogs);
         JSInterop.Mode = JSRuntimeMode.Loose;
         ComponentFactories.AddStub<PageHeader>();
     }
@@ -45,6 +50,18 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
+    /// <summary>The bodies of the PUT and POST calls, in order.</summary>
+    public List<string> Bodies { get; } = [];
+
+    private const string Detail = """
+        { "id": 2, "listingKey": "6f1c0f5e-3f43-4a37-9a35-2d8d1c6c9b01", "status": 3, "title": "شقة للبيع في التجمع", "purpose": 0, "propertyType": "Residential",
+          "listPrice": 2500000, "currency": "EGP", "country": "EG", "city": "القاهرة", "latitude": 30.0131, "longitude": 31.4381,
+          "listAgentKey": "agent-1", "createdAt": "2026-12-01T09:00:00Z", "modificationTimestamp": "2026-12-01T09:00:00Z", "version": 2,
+          "priceHistory": [], "nextStatuses": [],
+          "media": [ { "kind": 0, "url": "https://cdn.example/1.jpg", "assetId": "f1", "caption": "Living room", "sortOrder": 0 },
+                     { "kind": 1, "url": "https://cdn.example/plan.png", "assetId": null, "caption": null, "sortOrder": 1 } ] }
+        """;
+
     private const string Listings = """
         { "items": [
             { "id": 2, "listingKey": "6f1c0f5e-3f43-4a37-9a35-2d8d1c6c9b01", "status": 3, "title": "شقة للبيع في التجمع", "purpose": 0, "propertyType": "Residential", "propertySubType": "Apartment",
@@ -65,8 +82,10 @@ public sealed class FakeApi : HttpMessageHandler
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
+        if (request.Content is not null) Bodies.Add(request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult());
         var answer = path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
             ? Json(Listings)
+            : path is "/api/realestate/listings/2" or "/api/realestate/listings/2/media" ? Json(Detail)
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);
