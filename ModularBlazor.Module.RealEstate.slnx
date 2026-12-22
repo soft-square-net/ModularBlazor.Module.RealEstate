@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WebApi.Modules.RealEstate.Core/WebApi.Modules.RealEstate.Core.csproj" />
+    <Project Path="src/WebApi.Modules.RealEstate.UseCases/WebApi.Modules.RealEstate.UseCases.csproj" />
+    <Project Path="src/WebApi.Modules.RealEstate.Infrastructure/WebApi.Modules.RealEstate.Infrastructure.csproj" />
+    <Project Path="src/WebApi.Modules.RealEstate.Web/WebApi.Modules.RealEstate.Web.csproj" />
+    <Project Path="src/WebApi.Modules.RealEstate.Client/WebApi.Modules.RealEstate.Client.csproj" />
+    <Project Path="src/Module.RealEstate/Module.RealEstate.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WebApi.Modules.RealEstate.UnitTests/WebApi.Modules.RealEstate.UnitTests.csproj" />
+    <Project Path="tests/WebApi.Modules.RealEstate.IntegrationTests/WebApi.Modules.RealEstate.IntegrationTests.csproj" />
+    <Project Path="tests/Module.RealEstate.Tests/Module.RealEstate.Tests.csproj" />
+  </Folder>
+</Solution>
