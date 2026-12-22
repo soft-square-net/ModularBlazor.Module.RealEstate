@@ -8,10 +8,12 @@ public static class RealEstatePermissions
 {
     public const string Read = "realestate.read";
     public const string Write = "realestate.write";
+    public const string Publish = "realestate.publish";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(Read, "Read and search notes."),
-        new(Write, "Create, edit and delete notes.")
+        new(Read, "Read and search listings."),
+        new(Write, "Create, edit and delete listings, and change their status (except publishing)."),
+        new(Publish, "Put a listing on the public site: make it Active or Coming Soon.")
     ];
 }

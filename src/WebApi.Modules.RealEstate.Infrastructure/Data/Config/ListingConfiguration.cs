@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
+
+namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Config;
+
+public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
+{
+    public void Configure(EntityTypeBuilder<Listing> listing)
+    {
+        listing.ToTable("listings");
+        listing.HasIndex(l => l.ListingKey).IsUnique();
+        // Enums as text: readable in the database and stable when a value is added in the middle.
+        listing.Property(l => l.Status).HasConversion<string>().HasMaxLength(24);
+        listing.Property(l => l.Purpose).HasConversion<string>().HasMaxLength(16);
+        listing.Property(l => l.Title).HasMaxLength(Listing.TitleMaxLength);
+        listing.Property(l => l.PropertyType).HasMaxLength(Listing.TypeMaxLength);
+        listing.Property(l => l.PropertySubType).HasMaxLength(Listing.TypeMaxLength);
+        listing.Property(l => l.ListPrice).HasPrecision(18, 2);
+        listing.Property(l => l.OriginalListPrice).HasPrecision(18, 2);
+        listing.Property(l => l.ClosePrice).HasPrecision(18, 2);
+        listing.Property(l => l.Currency).HasMaxLength(3);
+        listing.Property(l => l.LivingArea).HasPrecision(12, 2);
+        listing.Property(l => l.Country).HasMaxLength(2);
+        listing.Property(l => l.StateOrProvince).HasMaxLength(Listing.NameMaxLength);
+        listing.Property(l => l.City).HasMaxLength(Listing.NameMaxLength);
+        listing.Property(l => l.UnparsedAddress).HasMaxLength(Listing.AddressMaxLength);
+        listing.Property(l => l.Latitude).HasPrecision(9, 6);
+        listing.Property(l => l.Longitude).HasPrecision(9, 6);
+        // Bounded, so every engine stores it as an ordinary string column (Oracle: NVARCHAR2(2000)).
+        listing.Property(l => l.PublicRemarks).HasMaxLength(Listing.RemarksMaxLength);
+        listing.Property(l => l.ListAgentKey).HasMaxLength(Listing.UserIdLength);
+        listing.Property(l => l.Version).IsConcurrencyToken();
+        // The filters of a list: status first, then the usual narrowing columns.
+        listing.HasIndex(l => new { l.Status, l.Purpose, l.City });
+        listing.HasIndex(l => l.ListPrice);
+
+        listing.Navigation(l => l.PriceHistory).UsePropertyAccessMode(PropertyAccessMode.Field);
+        listing.HasMany(l => l.PriceHistory).WithOne().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class PriceChangeConfiguration : IEntityTypeConfiguration<PriceChange>
+{
+    public void Configure(EntityTypeBuilder<PriceChange> change)
+    {
+        change.ToTable("price_changes");
+        change.Property(c => c.OldPrice).HasPrecision(18, 2);
+        change.Property(c => c.NewPrice).HasPrecision(18, 2);
+        change.Property(c => c.Currency).HasMaxLength(3);
+        change.Property(c => c.ChangedBy).HasMaxLength(Listing.UserIdLength);
+    }
+}

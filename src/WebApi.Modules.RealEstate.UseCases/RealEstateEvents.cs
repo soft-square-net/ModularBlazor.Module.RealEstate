@@ -17,27 +17,33 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases;
 /// </summary>
 public static class RealEstateEvents
 {
-    /// <summary>Published when a note is edited, in the same save as the change (see <c>EditNoteHandler</c>).</summary>
-    public const string NoteEdited = "realestate.note-edited.v1";
+    /// <summary>Published when a listing's details are edited, in the same save as the change.</summary>
+    public const string ListingChanged = "realestate.listing-changed.v1";
 
-    /// <summary>Every note event of this module ('*' matches inside one word).</summary>
-    public const string AnyNoteEvent = "realestate.note-*.v1";
+    /// <summary>Published when a listing moves along its lifecycle (Draft to Active, Active to Closed, ...).</summary>
+    public const string ListingStatusChanged = "realestate.listing-status-changed.v1";
+
+    /// <summary>Every listing event of this module ('*' matches inside one word).</summary>
+    public const string AnyListingEvent = "realestate.listing-*.v1";
 
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [AnyNoteEvent];
+    public static IReadOnlyList<string> Subscriptions { get; } = [AnyListingEvent];
 
-    /// <summary>What an event is about: <c>note:{id}</c>.</summary>
-    public static string NoteSubject(int id) => $"note:{id.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>What an event is about: <c>listing:{id}</c>.</summary>
+    public static string ListingSubject(int id) => $"listing:{id.ToString(CultureInfo.InvariantCulture)}";
 
-    /// <summary>The live topic kind of one note: <c>realestate:note:{id}</c>.</summary>
-    public const string NoteTopicKind = "note";
+    /// <summary>The live topic kind of one listing: <c>realestate:listing:{id}</c>.</summary>
+    public const string ListingTopicKind = "listing";
 
     /// <summary>The live topic kinds this module offers, with the permission a subscriber needs (the manifest's <c>LiveTopics</c>).</summary>
-    public static IReadOnlyList<LiveTopic> LiveTopicKinds { get; } = [new(NoteTopicKind, RealEstatePermissions.Read)];
+    public static IReadOnlyList<LiveTopic> LiveTopicKinds { get; } = [new(ListingTopicKind, RealEstatePermissions.Read)];
 
-    /// <summary>The live topic of one note; a browser subscribes to the same text through <c>ILiveChannel</c>.</summary>
-    public static string NoteTopic(int id) => LiveTopics.Of("realestate", NoteTopicKind, id.ToString(CultureInfo.InvariantCulture));
+    /// <summary>The live topic of one listing; a browser subscribes to the same text through <c>ILiveChannel</c>.</summary>
+    public static string ListingTopic(int id) => LiveTopics.Of("realestate", ListingTopicKind, id.ToString(CultureInfo.InvariantCulture));
 }
 
-/// <summary>The data of <see cref="RealEstateEvents.NoteEdited"/>.</summary>
-public sealed record NoteEdited(int Id, int Version, string Title);
+/// <summary>The data of <see cref="RealEstateEvents.ListingChanged"/>.</summary>
+public sealed record ListingChanged(int Id, int Version, string Title);
+
+/// <summary>The data of <see cref="RealEstateEvents.ListingStatusChanged"/>: the statuses are the enum names.</summary>
+public sealed record ListingStatusChanged(int Id, int Version, string From, string To);

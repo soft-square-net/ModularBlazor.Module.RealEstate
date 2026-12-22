@@ -1,0 +1,128 @@
+using Microsoft.EntityFrameworkCore;
+using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
+
+namespace soft.square.net.WebApi.Modules.RealEstate.IntegrationTests.Data;
+
+/// <summary>The module's mapping and specifications through the platform's repository, on a real database.</summary>
+public sealed class EfRepositoryListings : IDisposable
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
+    private readonly RealEstateDatabase _database = new();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _database.Dispose();
+
+    private static ListingDetails Details(string title = "شقة في التجمع", decimal price = 2_500_000m, string city = "القاهرة", int beds = 3,
+        ListingPurpose purpose = ListingPurpose.ForSale, string remarks = "") =>
+        new(title, purpose, "Residential", "Apartment", price, "EGP", BedroomsTotal: beds, LivingArea: 150m, Country: "EG", City: city,
+            PublicRemarks: remarks, Latitude: 30.01m, Longitude: 31.43m);
+
+    private async Task<Listing> AddAsync(ListingDetails details, string tenant = "acme", ListingStatus? status = null)
+    {
+        await using var context = _database.For(tenant);
+        var listing = Listing.Create("agent-1", details, Now);
+        if (status is { } to) listing.ChangeStatus(to, null, Now);
+        return await new EfRepository<Listing>(context).AddAsync(listing, Ct);
+    }
+
+    [Fact]
+    public async Task StoresAListingWithItsHistoryForItsTenantOnly()
+    {
+        var saved = await AddAsync(Details());
+
+        await using (var acme = _database.For("acme"))
+        {
+            var listing = await new EfRepository<Listing>(acme).FirstOrDefaultAsync(new ListingReadByIdSpec(saved.Id), Ct);
+            listing.ShouldNotBeNull();
+            listing.TenantId.ShouldBe("acme");
+            listing.Title.ShouldBe("شقة في التجمع");
+            listing.ListPrice.ShouldBe(2_500_000m);
+            listing.Latitude.ShouldBe(30.01m);
+            listing.Status.ShouldBe(ListingStatus.Draft);
+            listing.PriceHistory.Count.ShouldBe(1);
+        }
+        await using (var globex = _database.For("globex"))
+            (await new EfRepository<Listing>(globex).GetByIdAsync(saved.Id, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task APriceChangeAndAStatusChangeAreSavedAndTheVersionGuardsTheRow()
+    {
+        var saved = await AddAsync(Details());
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(saved.Id), Ct))!;
+            listing.Edit(Details(price: 2_200_000m), "agent-2", Now.AddDays(1));
+            listing.ChangeStatus(ListingStatus.Active, null, Now.AddDays(1));
+            await repo.UpdateAsync(listing, Ct);
+        }
+
+        await using var check = _database.For("acme");
+        var stored = (await new EfRepository<Listing>(check).FirstOrDefaultAsync(new ListingReadByIdSpec(saved.Id), Ct))!;
+        stored.Status.ShouldBe(ListingStatus.Active);
+        stored.ListPrice.ShouldBe(2_200_000m);
+        stored.OriginalListPrice.ShouldBe(2_500_000m);
+        stored.Version.ShouldBe(2);
+        stored.PriceHistory.Select(c => c.NewPrice).ShouldBe([2_500_000m, 2_200_000m]);
+    }
+
+    [Fact]
+    public async Task DeletingADraftDeletesItsHistory()
+    {
+        var saved = await AddAsync(Details());
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            await repo.DeleteAsync((await repo.FirstOrDefaultAsync(new ListingByIdSpec(saved.Id), Ct))!, Ct);
+        }
+
+        await using var check = _database.For("acme");
+        (await new EfRepository<Listing>(check).GetByIdAsync(saved.Id, Ct)).ShouldBeNull();
+        (await check.Set<PriceChange>().CountAsync(Ct)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task FiltersByStatusPurposePriceBedroomsAndCity()
+    {
+        await AddAsync(Details("A", 1_000_000m, "القاهرة", 2), status: ListingStatus.Active);
+        await AddAsync(Details("B", 3_000_000m, "القاهرة", 4), status: ListingStatus.Active);
+        await AddAsync(Details("C", 3_000_000m, "الإسكندرية", 4, ListingPurpose.ForRent), status: ListingStatus.Active);
+        await AddAsync(Details("D", 3_000_000m, "القاهرة", 4)); // a draft
+        await AddAsync(Details("E", 3_000_000m, "القاهرة", 4), tenant: "globex", status: ListingStatus.Active);
+
+        await using var context = _database.For("acme");
+        var repo = new EfRepository<Listing>(context);
+
+        async Task<string[]> Titles(ListingFilter filter) =>
+            [.. (await repo.ListAsync(new ListingsPageSpec(filter, 1, 20), Ct)).Select(l => l.Title).Order()];
+
+        (await Titles(new ListingFilter(Status: ListingStatus.Active))).ShouldBe(["A", "B", "C"]);
+        (await Titles(new ListingFilter(Status: ListingStatus.Active, City: "القاهرة"))).ShouldBe(["A", "B"]);
+        (await Titles(new ListingFilter(Purpose: ListingPurpose.ForRent))).ShouldBe(["C"]);
+        (await Titles(new ListingFilter(MinPrice: 2_000_000m, MaxPrice: 3_500_000m, Status: ListingStatus.Active))).ShouldBe(["B", "C"]);
+        (await Titles(new ListingFilter(MinBedrooms: 3, Status: ListingStatus.Active))).ShouldBe(["B", "C"]);
+        (await Titles(new ListingFilter(PropertyType: "residential", Status: ListingStatus.Draft))).ShouldBe(["D"]);
+    }
+
+    [Fact]
+    public async Task SearchesTheTextIgnoringCaseAndPagesAndCountsAll()
+    {
+        for (var i = 1; i <= 5; i++) await AddAsync(Details($"Villa {i}", remarks: i == 5 ? "Garden and POOL" : ""));
+        await AddAsync(Details("Flat"));
+
+        await using var context = _database.For("acme");
+        var repo = new EfRepository<Listing>(context);
+
+        var paged = new ListingsPageSpec(new ListingFilter(Text: "villa"), page: 2, pageSize: 2);
+        (await repo.ListAsync(paged, Ct)).Count.ShouldBe(2);
+        (await repo.CountAsync(paged, Ct)).ShouldBe(5);
+
+        var byRemark = await repo.ListAsync(new ListingsPageSpec(new ListingFilter(Text: "pool"), 1, 20), Ct);
+        byRemark.Select(l => l.Title).ShouldBe(["Villa 5"]);
+    }
+}

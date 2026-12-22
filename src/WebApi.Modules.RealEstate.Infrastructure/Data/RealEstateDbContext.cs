@@ -2,7 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
-using soft.square.net.WebApi.Modules.RealEstate.Core.NoteAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data;
 
@@ -21,7 +21,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     protected override bool UsesIntegrationEvents => true;
 
-    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<Listing> Listings => Set<Listing>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

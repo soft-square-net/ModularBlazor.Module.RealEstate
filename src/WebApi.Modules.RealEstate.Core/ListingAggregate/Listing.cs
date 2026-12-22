@@ -1,0 +1,197 @@
+using System.Text.RegularExpressions;
+
+namespace soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
+
+/// <summary>
+/// A property for sale or rent, stored per tenant. This is the module's structured side of a listing: what is
+/// queried by number (price, rooms, area, place), its status and its price history. The descriptive content (photos,
+/// text in several languages, floor plans) is a Content post made of Dynamic Fields, linked by
+/// <see cref="PostPublicId"/>. Field names follow the RESO Data Dictionary 2.1 where it has one. Rules throw
+/// <see cref="DomainException"/> (the endpoints answer 409); state changes only through the methods.
+/// </summary>
+public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
+{
+    public const int TitleMaxLength = 200;
+    public const int TypeMaxLength = 64;
+    public const int NameMaxLength = 100;
+    public const int AddressMaxLength = 300;
+    public const int RemarksMaxLength = 2000;
+    public const int UserIdLength = 128;
+
+    private readonly List<PriceChange> _priceHistory = [];
+
+    private Listing() { } // EF Core
+
+    /// <summary>Set by the platform's TenantDbContext when the listing is saved.</summary>
+    public string TenantId { get; set; } = "";
+
+    /// <summary>The public id (RESO <c>ListingKey</c>): stable, never reused, safe to show in URLs and feeds.</summary>
+    public Guid ListingKey { get; private set; }
+
+    public ListingStatus Status { get; private set; }
+    public string Title { get; private set; } = "";
+    public ListingPurpose Purpose { get; private set; }
+    public string PropertyType { get; private set; } = "";
+    public string? PropertySubType { get; private set; }
+
+    public decimal? ListPrice { get; private set; }
+    public decimal? OriginalListPrice { get; private set; }
+    public decimal? ClosePrice { get; private set; }
+    /// <summary>ISO 4217 code of every price of this listing (EGP, SAR, AED, USD...).</summary>
+    public string Currency { get; private set; } = "EGP";
+
+    public int? BedroomsTotal { get; private set; }
+    public int? BathroomsTotalInteger { get; private set; }
+    /// <summary>Square metres.</summary>
+    public decimal? LivingArea { get; private set; }
+    public int? YearBuilt { get; private set; }
+    public bool? Furnished { get; private set; }
+
+    /// <summary>ISO 3166-1 alpha-2.</summary>
+    public string? Country { get; private set; }
+    public string? StateOrProvince { get; private set; }
+    public string? City { get; private set; }
+    public string? UnparsedAddress { get; private set; }
+    public decimal? Latitude { get; private set; }
+    public decimal? Longitude { get; private set; }
+    public string? PublicRemarks { get; private set; }
+
+    /// <summary>The Content post (its public id) that describes this listing, if one was made.</summary>
+    public Guid? PostPublicId { get; private set; }
+
+    /// <summary>The user who owns the listing (RESO <c>ListAgentKey</c>).</summary>
+    public string ListAgentKey { get; private set; } = "";
+    public DateTimeOffset? OnMarketDate { get; private set; }
+    public DateTimeOffset? ExpirationDate { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    /// <summary>RESO <c>ModificationTimestamp</c>.</summary>
+    public DateTimeOffset ModificationTimestamp { get; private set; }
+
+    /// <summary>Bumped by every change; a concurrency token, so a stale edit fails instead of overwriting.</summary>
+    public int Version { get; private set; }
+
+    public IReadOnlyList<PriceChange> PriceHistory => _priceHistory;
+
+    public static Listing Create(string agent, ListingDetails details, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(agent) || agent.Length > UserIdLength) throw new DomainException("A listing needs its agent.");
+        var listing = new Listing
+        {
+            ListingKey = Guid.NewGuid(),
+            Status = ListingStatus.Draft,
+            ListAgentKey = agent,
+            CreatedAt = now,
+            ModificationTimestamp = now
+        };
+        listing.Apply(details, agent, now);
+        listing.OriginalListPrice = listing.ListPrice;
+        return listing;
+    }
+
+    /// <summary>Changes the details; a changed price is added to the history. Closed and canceled listings are final.</summary>
+    public void Edit(ListingDetails details, string agent, DateTimeOffset now)
+    {
+        if (Status is ListingStatus.Closed or ListingStatus.Canceled)
+            throw new DomainException($"A {Status} listing cannot be changed.");
+        Apply(details, agent, now);
+        if (OriginalListPrice is null) OriginalListPrice = ListPrice;
+        if (Status is ListingStatus.Active or ListingStatus.ComingSoon) RequireComplete();
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Moves the listing to <paramref name="to"/> if the lifecycle allows it. Going public needs a complete listing;
+    /// closing needs the price it closed at.
+    /// </summary>
+    public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now)
+    {
+        if (!ListingStatuses.Next(Status).Contains(to))
+            throw new DomainException($"A {Status} listing cannot become {to}.");
+        if (ListingStatuses.IsPublishing(to)) RequireComplete();
+        if (to == ListingStatus.Closed)
+        {
+            if (closePrice is not > 0) throw new DomainException("Closing a listing needs the price it closed at.");
+            ClosePrice = Math.Round(closePrice.Value, 2);
+        }
+        if (to == ListingStatus.Active) OnMarketDate ??= now;
+        Status = to;
+        Touch(now);
+    }
+
+    /// <summary>A draft listing can be deleted; any other one is withdrawn or canceled instead, to keep its history.</summary>
+    public void EnsureDeletable()
+    {
+        if (Status != ListingStatus.Draft) throw new DomainException("Only a draft listing can be deleted; withdraw or cancel the others.");
+    }
+
+    private void Touch(DateTimeOffset now)
+    {
+        ModificationTimestamp = now;
+        Version++;
+    }
+
+    private void RequireComplete()
+    {
+        var missing = new List<string>();
+        if (ListPrice is not > 0) missing.Add("price");
+        if (string.IsNullOrWhiteSpace(Country)) missing.Add("country");
+        if (string.IsNullOrWhiteSpace(City)) missing.Add("city");
+        if (missing.Count > 0) throw new DomainException($"A public listing needs its {string.Join(", ", missing)}.");
+    }
+
+    private void Apply(ListingDetails d, string agent, DateTimeOffset now)
+    {
+        var title = (d.Title ?? "").Trim();
+        if (title.Length is 0 or > TitleMaxLength) throw new DomainException($"A listing needs a title (at most {TitleMaxLength} characters).");
+        if (!Enum.IsDefined(d.Purpose)) throw new DomainException("Choose for sale or for rent.");
+        var type = Bounded(d.PropertyType, TypeMaxLength, "property type") ?? throw new DomainException("A listing needs its property type.");
+        var currency = (d.Currency ?? "").Trim().ToUpperInvariant();
+        if (!CurrencyCode().IsMatch(currency)) throw new DomainException("The currency is a three-letter ISO 4217 code, such as EGP or SAR.");
+        var country = Bounded(d.Country, 2, "country")?.ToUpperInvariant();
+        if (country is not null && !CountryCode().IsMatch(country)) throw new DomainException("The country is a two-letter ISO 3166 code, such as EG.");
+        if (d.ListPrice is < 0) throw new DomainException("The price cannot be negative.");
+        if (d.BedroomsTotal is < 0 or > 100) throw new DomainException("Bedrooms are 0 to 100.");
+        if (d.BathroomsTotalInteger is < 0 or > 100) throw new DomainException("Bathrooms are 0 to 100.");
+        if (d.LivingArea is <= 0) throw new DomainException("The area must be more than zero.");
+        if (d.YearBuilt is < 1000 or > 2200) throw new DomainException("The year built is not a year.");
+        if (d.Latitude is < -90 or > 90) throw new DomainException("Latitude is -90 to 90.");
+        if (d.Longitude is < -180 or > 180) throw new DomainException("Longitude is -180 to 180.");
+        if ((d.Latitude is null) != (d.Longitude is null)) throw new DomainException("Give both latitude and longitude, or neither.");
+
+        var newPrice = d.ListPrice is { } p ? Math.Round(p, 2) : (decimal?)null;
+        if (newPrice is { } price && (newPrice != ListPrice || currency != Currency))
+            _priceHistory.Add(new PriceChange(ListPrice, price, currency, agent, now));
+
+        Title = title;
+        Purpose = d.Purpose;
+        PropertyType = type;
+        PropertySubType = Bounded(d.PropertySubType, TypeMaxLength, "property subtype");
+        ListPrice = newPrice;
+        Currency = currency;
+        BedroomsTotal = d.BedroomsTotal;
+        BathroomsTotalInteger = d.BathroomsTotalInteger;
+        LivingArea = d.LivingArea is { } a ? Math.Round(a, 2) : null;
+        YearBuilt = d.YearBuilt;
+        Furnished = d.Furnished;
+        Country = country;
+        StateOrProvince = Bounded(d.StateOrProvince, NameMaxLength, "state or province");
+        City = Bounded(d.City, NameMaxLength, "city");
+        UnparsedAddress = Bounded(d.UnparsedAddress, AddressMaxLength, "address");
+        Latitude = d.Latitude is { } la ? Math.Round(la, 6) : null;
+        Longitude = d.Longitude is { } lo ? Math.Round(lo, 6) : null;
+        PublicRemarks = Bounded(d.PublicRemarks, RemarksMaxLength, "description");
+        ExpirationDate = d.ExpirationDate;
+        PostPublicId = d.PostPublicId;
+    }
+
+    private static string? Bounded(string? text, int max, string what)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var trimmed = text.Trim();
+        if (trimmed.Length > max) throw new DomainException($"The {what} is at most {max} characters.");
+        return trimmed;
+    }
+
+    [GeneratedRegex("^[A-Z]{3}$")] private static partial Regex CurrencyCode();
+    [GeneratedRegex("^[A-Z]{2}$")] private static partial Regex CountryCode();
+}
