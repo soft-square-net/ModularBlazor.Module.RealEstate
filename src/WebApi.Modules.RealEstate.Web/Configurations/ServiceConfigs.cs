@@ -1,11 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts.Messaging;
-using soft.square.net.WebApi.Contracts.Packs;
 using soft.square.net.WebApi.Modules.RealEstate.Infrastructure;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
-using soft.square.net.WebApi.Modules.RealEstate.UseCases.Notes.Events;
-using soft.square.net.WebApi.Modules.RealEstate.UseCases.Packs;
+using soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.Events;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web.Configurations;
 
@@ -23,10 +21,7 @@ public static class ServiceConfigs
         // Services shared by several use cases go here (AddScoped<...>()); Mediator handlers need no registration.
 
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
-        services.AddIntegrationHandler<NoteEditedLiveHandler>(RealEstateEvents.AnyNoteEvent);
-
-        // Configuration packs: this module's notes (the manifest declares the provider).
-        services.AddScoped<IConfigurationPackContributor, NotePackContributor>();
+        services.AddIntegrationHandler<ListingChangedLiveHandler>(RealEstateEvents.AnyListingEvent);
 
         services.AddMediatorSourceGen();
         return services;

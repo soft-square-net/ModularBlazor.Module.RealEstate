@@ -1,0 +1,63 @@
+namespace soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
+
+/// <summary>One listing with its price history, tracked (for changing it).</summary>
+public sealed class ListingByIdSpec : SingleResultSpecification<Listing>
+{
+    public ListingByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory);
+}
+
+/// <summary>One listing with its price history, untracked (for reading it).</summary>
+public sealed class ListingReadByIdSpec : SingleResultSpecification<Listing>
+{
+    public ListingReadByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).AsNoTracking();
+}
+
+/// <summary>What a list can be narrowed by. Every part is optional; <c>Text</c> matches title, city, address and description.</summary>
+public sealed record ListingFilter(
+    ListingStatus? Status = null,
+    ListingPurpose? Purpose = null,
+    string? City = null,
+    string? PropertyType = null,
+    decimal? MinPrice = null,
+    decimal? MaxPrice = null,
+    int? MinBedrooms = null,
+    string? Text = null);
+
+/// <summary>
+/// One page of the listings that match the filter, newest first (by id: SQLite cannot order by DateTimeOffset), untracked. <c>CountAsync</c> with
+/// the same specification ignores the paging, so it gives the total. Text is lowered on both sides, so it works the
+/// same on every database engine.
+/// </summary>
+public sealed class ListingsPageSpec : Specification<Listing>
+{
+    public ListingsPageSpec(ListingFilter filter, int page, int pageSize)
+    {
+        var q = Query;
+        if (filter.Status is { } status) q.Where(l => l.Status == status);
+        if (filter.Purpose is { } purpose) q.Where(l => l.Purpose == purpose);
+        if (!string.IsNullOrWhiteSpace(filter.City))
+        {
+            var city = filter.City.Trim().ToLowerInvariant();
+            q.Where(l => l.City != null && l.City.ToLower() == city);
+        }
+        if (!string.IsNullOrWhiteSpace(filter.PropertyType))
+        {
+            var type = filter.PropertyType.Trim().ToLowerInvariant();
+            q.Where(l => l.PropertyType.ToLower() == type);
+        }
+        if (filter.MinPrice is { } min) q.Where(l => l.ListPrice >= min);
+        if (filter.MaxPrice is { } max) q.Where(l => l.ListPrice <= max);
+        if (filter.MinBedrooms is { } beds) q.Where(l => l.BedroomsTotal >= beds);
+        if (!string.IsNullOrWhiteSpace(filter.Text))
+        {
+            var term = filter.Text.Trim().ToLowerInvariant();
+            q.Where(l => l.Title.ToLower().Contains(term)
+                || (l.City != null && l.City.ToLower().Contains(term))
+                || (l.UnparsedAddress != null && l.UnparsedAddress.ToLower().Contains(term))
+                || (l.PublicRemarks != null && l.PublicRemarks.ToLower().Contains(term)));
+        }
+        q.OrderByDescending(l => l.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .AsNoTracking();
+    }
+}

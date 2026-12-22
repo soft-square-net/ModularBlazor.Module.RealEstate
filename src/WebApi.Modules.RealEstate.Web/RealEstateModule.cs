@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
-using soft.square.net.WebApi.Contracts.Providers;
-using soft.square.net.WebApi.Modules.RealEstate.UseCases.Packs;
 using soft.square.net.WebApi.Modules.RealEstate.Web.Configurations;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
@@ -17,15 +15,13 @@ public sealed class RealEstateModule : IRuntimeModule
 {
     public ModuleManifest Manifest { get; } = new("realestate", "RealEstate", "0.1.0", "realestate")
     {
-        Description = "RealEstate: notes per tenant (the template's example; replace with the module's own features).",
+        Description = "Real estate listings for sale and rent, with price history and a lifecycle, aligned with the RESO Data Dictionary.",
         DefaultSettings = new Dictionary<string, string?> { ["RealEstate:MaxPageSize"] = "100" },
         Permissions = RealEstatePermissions.All,
         // Integration event patterns this module handles: the host binds the module's queue to them at install.
         Subscriptions = RealEstateEvents.Subscriptions,
-        // Live topic kinds (realestate:note:{id}) and the permission a browser needs to subscribe to one.
-        LiveTopics = RealEstateEvents.LiveTopicKinds,
-        // Notes in configuration packs (the key is the module id); ServiceConfigs registers the contributor.
-        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, NotePackContributor.ModuleKey)]
+        // Live topic kinds (realestate:listing:{id}) and the permission a browser needs to subscribe to one.
+        LiveTopics = RealEstateEvents.LiveTopicKinds
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

@@ -1,0 +1,44 @@
+<div class="mud-container mn-page"><header class="mn-header"><div><p class="mud-typography mud-typography-body1 mn-muted">عقارات مؤسستك. القراءة تتطلب realestate.read، والكتابة realestate.write، والنشر realestate.publish.</p></div>
+    <form class="mn-actions"><div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-search">بحث</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="mn-search" type="search" class="mud-input-slot" dir="auto" placeholder="حرفان على الأقل" value="" /></div></div>
+      <div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-filter-status">الحالة</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><select id="mn-filter-status" class="mud-input-slot" value=""><option value>الكل</option><option value="0">مسودة</option><option value="1">قيد المراجعة</option><option value="2">قريبًا</option><option value="3">نشط</option><option value="4">تحت التعاقد</option><option value="5">معلّق</option><option value="6">موقوف مؤقتًا</option><option value="7">مغلق</option><option value="8">منتهي</option><option value="9">مسحوب</option><option value="10">ملغى</option></select></div></div>
+      <div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-filter-purpose">الغرض</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><select id="mn-filter-purpose" class="mud-input-slot" value=""><option value>الكل</option>
+            <option value="0">للبيع</option>
+            <option value="1">للإيجار</option></select></div></div>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium">بحث</button><button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium">عقار جديد</button></form></header><section class="mud-paper mud-elevation-2 mn-card"><h2 class="mud-typography mud-typography-h6">عقار جديد</h2><form class="mn-form"><div class="mud-input-control"><label class="mud-input-label" for="mn-title">العنوان</label>
+          <div class="mud-input-wrapper"><input id="mn-title" class="mud-input-slot" dir="auto" required maxlength="200" value="" /></div></div>
+        <div class="mn-grid"><div class="mud-input-control"><label class="mud-input-label" for="mn-purpose">الغرض</label>
+            <div class="mud-input-wrapper"><select id="mn-purpose" class="mud-input-slot" value="0"><option value="0" selected>للبيع</option>
+                <option value="1">للإيجار</option></select></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-type">نوع العقار</label>
+            <div class="mud-input-wrapper"><input id="mn-type" class="mud-input-slot" dir="auto" required maxlength="64" value="Residential" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-subtype">النوع الفرعي</label>
+            <div class="mud-input-wrapper"><input id="mn-subtype" class="mud-input-slot" dir="auto" maxlength="64" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-price">السعر</label>
+            <div class="mud-input-wrapper"><input id="mn-price" class="mud-input-slot" dir="ltr" inputmode="decimal" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-currency">العملة</label>
+            <div class="mud-input-wrapper"><input id="mn-currency" class="mud-input-slot" dir="ltr" required maxlength="3" value="EGP" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-area">المساحة (م²)</label>
+            <div class="mud-input-wrapper"><input id="mn-area" class="mud-input-slot" dir="ltr" inputmode="decimal" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-beds">غرف النوم</label>
+            <div class="mud-input-wrapper"><input id="mn-beds" class="mud-input-slot" dir="ltr" type="number" min="0" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-baths">الحمامات</label>
+            <div class="mud-input-wrapper"><input id="mn-baths" class="mud-input-slot" dir="ltr" type="number" min="0" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-country">الدولة (الرمز الدولي)</label>
+            <div class="mud-input-wrapper"><input id="mn-country" class="mud-input-slot" dir="ltr" maxlength="2" value="EG" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-state">المحافظة</label>
+            <div class="mud-input-wrapper"><input id="mn-state" class="mud-input-slot" dir="auto" maxlength="100" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-city">المدينة</label>
+            <div class="mud-input-wrapper"><input id="mn-city" class="mud-input-slot" dir="auto" maxlength="100" /></div></div></div>
+        <div class="mud-input-control"><label class="mud-input-label" for="mn-address">العنوان</label>
+          <div class="mud-input-wrapper"><input id="mn-address" class="mud-input-slot" dir="auto" maxlength="300" /></div></div>
+        <div class="mud-input-control"><label class="mud-input-label" for="mn-remarks">الوصف</label>
+          <div class="mud-input-wrapper"><textarea id="mn-remarks" class="mud-input-slot mn-body" dir="auto" rows="5" maxlength="2000"></textarea></div></div>
+        <div class="mn-row-actions"><button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium">إضافة</button><button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium">إلغاء</button></div></form></section><section class="mud-paper mud-elevation-1 mn-card"><div class="mud-tail-datatable"></div><p class="mud-typography mud-typography-body2" style="color: var(--mud-palette-error)">
+    The table needs MudTail from the UI.MudTail module, which is not active. Check the module catalog and the browser console.
+  </p>
+    <div class="mn-pager"><span class="mud-typography mud-typography-body2 mn-muted">الصفحة 1 من 1 (2 عقار)</span>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled>السابق</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled>التالي</button></div></section></div>

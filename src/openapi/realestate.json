@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RealEstate",
-    "description": "RealEstate: notes per tenant (the template's example; replace with the module's own features).",
+    "description": "Real estate listings for sale and rent, with price history and a lifecycle, aligned with the RESO Data Dictionary.",
     "version": "0.1.0"
   },
   "servers": [
@@ -11,13 +11,13 @@
     }
   ],
   "paths": {
-    "/api/realestate/notes": {
+    "/api/realestate/listings": {
       "get": {
         "tags": [
-          "Notes"
+          "Listings"
         ],
-        "summary": "One page of notes, newest first.",
-        "operationId": "RealEstate_ListNotes",
+        "summary": "One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms or text.",
+        "operationId": "RealEstate_ListListings",
         "parameters": [
           {
             "name": "page",
@@ -36,6 +36,65 @@
               "format": "int32",
               "default": 20
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListingStatus"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListingPurpose"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "propertyType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "minBedrooms",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -44,7 +103,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotePage"
+                  "$ref": "#/components/schemas/ListingPage"
                 }
               }
             }
@@ -53,14 +112,14 @@
       },
       "post": {
         "tags": [
-          "Notes"
+          "Listings"
         ],
-        "operationId": "RealEstate_CreateNote",
+        "operationId": "RealEstate_CreateListing",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewNote"
+                "$ref": "#/components/schemas/ListingInput"
               }
             }
           },
@@ -72,7 +131,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/ListingDetailDto"
                 }
               }
             }
@@ -80,61 +139,12 @@
         }
       }
     },
-    "/api/realestate/notes/search": {
+    "/api/realestate/listings/{id}": {
       "get": {
         "tags": [
-          "Notes"
+          "Listings"
         ],
-        "summary": "Notes whose title or body contains the text (at least 2 characters), ignoring case.",
-        "operationId": "RealEstate_SearchNotes",
-        "parameters": [
-          {
-            "name": "text",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotePage"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/realestate/notes/{id}": {
-      "get": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "RealEstate_GetNote",
+        "operationId": "RealEstate_GetListing",
         "parameters": [
           {
             "name": "id",
@@ -153,7 +163,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/ListingDetailDto"
                 }
               }
             }
@@ -162,9 +172,9 @@
       },
       "put": {
         "tags": [
-          "Notes"
+          "Listings"
         ],
-        "operationId": "RealEstate_EditNote",
+        "operationId": "RealEstate_EditListing",
         "parameters": [
           {
             "name": "id",
@@ -181,7 +191,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteEdit"
+                "$ref": "#/components/schemas/ListingEdit"
               }
             }
           },
@@ -193,7 +203,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/ListingDetailDto"
                 }
               }
             }
@@ -202,9 +212,9 @@
       },
       "delete": {
         "tags": [
-          "Notes"
+          "Listings"
         ],
-        "operationId": "RealEstate_DeleteNote",
+        "operationId": "RealEstate_DeleteListing",
         "parameters": [
           {
             "name": "id",
@@ -232,36 +242,328 @@
           }
         }
       }
+    },
+    "/api/realestate/listings/{id}/status": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Move a listing to another status (403 for Active or Coming Soon: use publish).",
+        "operationId": "RealEstate_ChangeListingStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/listings/{id}/publish": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Make a listing Active (or Coming Soon); it needs a price, a country and a city.",
+        "operationId": "RealEstate_PublishListing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
-      "NewNote": {
+      "ListingDetailDto": {
         "required": [
+          "id",
+          "listingKey",
+          "status",
           "title",
-          "body"
+          "purpose",
+          "propertyType",
+          "propertySubType",
+          "listPrice",
+          "originalListPrice",
+          "closePrice",
+          "currency",
+          "bedroomsTotal",
+          "bathroomsTotalInteger",
+          "livingArea",
+          "yearBuilt",
+          "furnished",
+          "country",
+          "stateOrProvince",
+          "city",
+          "unparsedAddress",
+          "latitude",
+          "longitude",
+          "publicRemarks",
+          "postPublicId",
+          "listAgentKey",
+          "onMarketDate",
+          "expirationDate",
+          "createdAt",
+          "modificationTimestamp",
+          "version",
+          "priceHistory",
+          "nextStatuses"
         ],
         "type": "object",
         "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listingKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ListingStatus"
+          },
           "title": {
             "type": "string"
           },
-          "body": {
+          "purpose": {
+            "$ref": "#/components/schemas/ListingPurpose"
+          },
+          "propertyType": {
+            "type": "string"
+          },
+          "propertySubType": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "listPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "originalListPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "closePrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bedroomsTotal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bathroomsTotalInteger": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "livingArea": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "yearBuilt": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "furnished": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stateOrProvince": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unparsedAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "publicRemarks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postPublicId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "listAgentKey": {
+            "type": "string"
+          },
+          "onMarketDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "expirationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modificationTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priceHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceChangeDto"
+            }
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingStatus"
+            }
           }
         }
       },
-      "NoteDto": {
+      "ListingDto": {
         "required": [
           "id",
+          "listingKey",
+          "status",
           "title",
-          "body",
-          "createdBy",
-          "createdAt",
-          "updatedAt",
+          "purpose",
+          "propertyType",
+          "propertySubType",
+          "listPrice",
+          "currency",
+          "bedroomsTotal",
+          "bathroomsTotalInteger",
+          "livingArea",
+          "country",
+          "city",
+          "modificationTimestamp",
           "version"
         ],
         "type": "object",
@@ -270,20 +572,72 @@
             "type": "integer",
             "format": "int32"
           },
+          "listingKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ListingStatus"
+          },
           "title": {
             "type": "string"
           },
-          "body": {
+          "purpose": {
+            "$ref": "#/components/schemas/ListingPurpose"
+          },
+          "propertyType": {
             "type": "string"
           },
-          "createdBy": {
+          "propertySubType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "listPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currency": {
             "type": "string"
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
+          "bedroomsTotal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           },
-          "updatedAt": {
+          "bathroomsTotalInteger": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "livingArea": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modificationTimestamp": {
             "type": "string",
             "format": "date-time"
           },
@@ -293,11 +647,10 @@
           }
         }
       },
-      "NoteEdit": {
+      "ListingEdit": {
         "required": [
           "version",
-          "title",
-          "body"
+          "details"
         ],
         "type": "object",
         "properties": {
@@ -305,18 +658,156 @@
             "type": "integer",
             "format": "int32"
           },
+          "details": {
+            "$ref": "#/components/schemas/ListingInput"
+          }
+        }
+      },
+      "ListingInput": {
+        "required": [
+          "title",
+          "purpose",
+          "propertyType",
+          "propertySubType",
+          "listPrice",
+          "currency",
+          "bedroomsTotal",
+          "bathroomsTotalInteger",
+          "livingArea",
+          "yearBuilt",
+          "furnished",
+          "country",
+          "stateOrProvince",
+          "city",
+          "unparsedAddress",
+          "latitude",
+          "longitude",
+          "publicRemarks",
+          "expirationDate",
+          "postPublicId"
+        ],
+        "type": "object",
+        "properties": {
           "title": {
             "type": "string"
           },
-          "body": {
+          "purpose": {
+            "$ref": "#/components/schemas/ListingPurpose"
+          },
+          "propertyType": {
+            "type": "string"
+          },
+          "propertySubType": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "listPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bedroomsTotal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bathroomsTotalInteger": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "livingArea": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "yearBuilt": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "furnished": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stateOrProvince": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unparsedAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "publicRemarks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expirationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "postPublicId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
-      "NotePage": {
+      "ListingPage": {
         "required": [
           "items",
           "page",
@@ -328,7 +819,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NoteDto"
+              "$ref": "#/components/schemas/ListingDto"
             }
           },
           "page": {
@@ -342,6 +833,85 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ListingPurpose": {
+        "type": "integer"
+      },
+      "ListingStatus": {
+        "type": "integer"
+      },
+      "PriceChangeDto": {
+        "required": [
+          "oldPrice",
+          "newPrice",
+          "currency",
+          "changedBy",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "oldPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "newPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublishRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comingSoon": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "StatusChange": {
+        "required": [
+          "version",
+          "to",
+          "closePrice"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "to": {
+            "$ref": "#/components/schemas/ListingStatus"
+          },
+          "closePrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       }
@@ -377,7 +947,7 @@
   ],
   "tags": [
     {
-      "name": "Notes"
+      "name": "Listings"
     }
   ]
 }

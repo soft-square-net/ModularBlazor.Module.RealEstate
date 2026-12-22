@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
-using soft.square.net.WebApi.Modules.RealEstate.Core;
 using soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure;
@@ -9,7 +8,7 @@ public static class InfrastructureServiceExtensions
 {
     /// <summary>
     /// The module's data access, in the module's own container: the tenant DbContext, and through it
-    /// <c>IRepository&lt;T&gt;</c> / <c>IReadRepository&lt;T&gt;</c> for every aggregate root (Note) and the
+    /// <c>IRepository&lt;T&gt;</c> / <c>IReadRepository&lt;T&gt;</c> for every aggregate root (Listing) and the
     /// domain event dispatcher. The connection comes from the tenant, so there is no connection string here.
     /// <para>Integration events: <c>IIntegrationEvents</c> (publish through the outbox), the after-commit sender, the
     /// outbox sweeper and the inbox the host delivers subscribed events to. All in the module's container, so they stop
@@ -19,7 +18,6 @@ public static class InfrastructureServiceExtensions
     {
         services.AddTenantDbContext<RealEstateDbContext>();
         services.AddIntegrationEvents<RealEstateDbContext>(o => o.Source = "realestate");
-        services.AddScoped<IPackTransaction, PackTransaction>(); // a configuration pack's part, all or nothing
         return services;
     }
 }

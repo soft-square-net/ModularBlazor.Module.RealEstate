@@ -1,5 +1,5 @@
 using Carter;
-using Notes = soft.square.net.WebApi.Modules.RealEstate.Web.Notes;
+using Listings = soft.square.net.WebApi.Modules.RealEstate.Web.Listings;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
 
@@ -13,13 +13,14 @@ public sealed class RealEstateRoutes : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // Problem details for domain rules and lost races, on the module's own group (module code, unloads with it).
-        var notes = app.MapGroup("/notes").WithTags("Notes").AddEndpointFilter<RealEstateProblemsFilter>();
+        var listings = app.MapGroup("/listings").WithTags("Listings").AddEndpointFilter<RealEstateProblemsFilter>();
 
-        Notes.List.Map(notes);
-        Notes.Search.Map(notes);
-        Notes.GetById.Map(notes);
-        Notes.Create.Map(notes);
-        Notes.Edit.Map(notes);
-        Notes.Delete.Map(notes);
+        Listings.List.Map(listings);
+        Listings.GetById.Map(listings);
+        Listings.Create.Map(listings);
+        Listings.Edit.Map(listings);
+        Listings.ChangeStatus.Map(listings);
+        Listings.Publish.Map(listings);
+        Listings.Delete.Map(listings);
     }
 }

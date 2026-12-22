@@ -22,3 +22,5 @@
 .mn-panel dd { margin: 0; overflow-wrap: anywhere; }
 .mn-panel ul { margin: 0; padding-inline-start: 1.25em; }
 .mn-warning { color: var(--mud-palette-warning); }
+.mn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.mn-history { margin-block: 4px 0; padding-inline-start: 20px; }
