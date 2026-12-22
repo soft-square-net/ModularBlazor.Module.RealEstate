@@ -139,5 +139,19 @@
   "Lead #{0} saved.": "تم حفظ الاستفسار #{0}.",
   "Lead #{0} erased.": "تم محو الاستفسار #{0}.",
   "{0} expired enquiries deleted.": "تم حذف {0} من الاستفسارات المنتهية.",
-  "The CSV is on your clipboard.": "ملف CSV في الحافظة."
+  "The CSV is on your clipboard.": "ملف CSV في الحافظة.",
+  "Expires on (UTC)": "ينتهي في (UTC)",
+  "An Active listing becomes Expired on this day, by itself. Empty: no expiry.": "يصبح العقار النشط «منتهياً» في هذا اليوم تلقائياً. فارغ: بلا انتهاء.",
+  "Hold for (days)": "احتجاز لمدة (أيام)",
+  "Promotion": "الترويج",
+  "Featured": "مميز",
+  "Sponsored": "إعلان ممول",
+  "until {0}": "حتى {0}",
+  "Days": "أيام",
+  "Sponsored (paid)": "ممول (مدفوع)",
+  "Change promotion": "تعديل الترويج",
+  "Promote": "ترويج",
+  "End promotion": "إنهاء الترويج",
+  "Listing #{0} is promoted.": "تم ترويج العقار #{0}.",
+  "The promotion of listing #{0} ended.": "انتهى ترويج العقار #{0}."
 }

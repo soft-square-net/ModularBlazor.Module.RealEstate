@@ -26,6 +26,8 @@ public static class ServiceConfigs
         // The retention job: deletes enquiries past their retention time, for every active tenant (the runtime starts it with the module).
         services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.LeadRetentionJob>();
 
+        services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.Lifecycle.ListingLifecycleJob>();
+
         services.AddMediatorSourceGen();
         return services;
     }

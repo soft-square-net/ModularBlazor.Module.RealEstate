@@ -313,3 +313,22 @@ Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEsta
 `RealEstate:LeadPurgeIntervalHours`.
 
 Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).
+
+## Lifecycle and promotion (phase T5a)
+
+Time changes listings, so a job does it. `ListingLifecycleJob` (started with the module) runs for **every active tenant**, about 2 minutes
+after start and then every `RealEstate:LifecycleIntervalMinutes` (default 15, 1 to 1440; **0 switches it off**). A failing tenant is logged and
+the others go on. The same run is `POST /api/realestate/listings/lifecycle/run` (`realestate.publish`, up to 500 listings a call).
+
+- **Hold ("reserved").** Moving an Active listing to *Hold* may carry `holdUntil` (at most 90 days ahead); when it comes, the listing is
+  Active again by itself. No date: held until someone releases it. Only a hold has a date.
+- **Expiry.** An Active listing whose `expirationDate` has passed becomes *Expired* (and loses any promotion). The Blazor form has an
+  "Expires on (UTC)" field. An expired listing cannot go back on the market until the date is changed (it would expire again at once).
+  A hold that ends after the expiry date is released and expired in the same run.
+- **Featured and sponsored.** `PUT /listings/{id}/featured` `{ version, until, sponsored }` (at most a year ahead, only for a listing on the
+  market, needs `realestate.publish`) and `DELETE /listings/{id}/featured?version=`. A promoted listing is shown **first** in the public
+  search, with a "Featured" badge; a **paid** one (`sponsored: true`) is always labelled "Sponsored" (never an unlabelled advert).
+  The promotion ends by itself on its date, when the listing leaves the market, or when it expires. The staff list keeps newest first.
+- Status changes by the job publish the same `realestate.listing-status-changed.v1` event as a manual change.
+
+Not yet: agent-based rights (T5b) and the review workflow on Elsa (T5c).

@@ -21,6 +21,9 @@ public sealed class RealEstateOptions
     /// <summary>How often the job that deletes enquiries past their retention looks for them, in hours (1 to 168). 0 switches the job off; the Leads page still has "Delete expired".</summary>
     public int LeadPurgeIntervalHours { get; set; } = 6;
 
+    /// <summary>How often the job that releases ended holds, expires listings past their expiration date and ends promotions runs, in minutes (1 to 1440). 0 switches the job off.</summary>
+    public int LifecycleIntervalMinutes { get; set; } = 15;
+
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }

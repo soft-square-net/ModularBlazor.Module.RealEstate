@@ -126,6 +126,30 @@ public sealed class EfRepositoryListings : IDisposable
         byRemark.Select(l => l.Title).ShouldBe(["Villa 5"]);
     }
     [Fact]
+    public async Task APromotedListingComesFirstInThePublicSearchAndThePromotionIsStored()
+    {
+        var older = await AddAsync(Details(title: "الأقدم"), status: ListingStatus.Active);
+        var newer = await AddAsync(Details(title: "الأحدث"), status: ListingStatus.Active);
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(older.Id), Ct))!;
+            listing.Feature(Now.AddDays(5), sponsored: true, Now);
+            await repo.UpdateAsync(listing, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var repo2 = new EfRepository<Listing>(read);
+        var page = await repo2.ListAsync(new ListingsPageSpec(new ListingFilter(PublicOnly: true), 1, 20), Ct);
+        page.Select(l => l.Id).ShouldBe([older.Id, newer.Id]); // the older one is promoted, so it is first
+        page[0].IsSponsored.ShouldBeTrue();
+        page[0].FeaturedUntil.ShouldBe(Now.AddDays(5));
+
+        var admin = await repo2.ListAsync(new ListingsPageSpec(new ListingFilter(), 1, 20), Ct);
+        admin.Select(l => l.Id).ShouldBe([newer.Id, older.Id]); // the staff list keeps newest first
+    }
+
+    [Fact]
     public async Task ThePublicSearchShowsOnlyWhatIsOnTheMarketForItsTenant()
     {
         var active = await AddAsync(Details(title: "شقة معروضة"), status: ListingStatus.Active);

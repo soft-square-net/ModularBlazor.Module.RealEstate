@@ -26,7 +26,8 @@ public sealed record ListingDetailDto(
     decimal? LivingArea, int? YearBuilt, bool? Furnished, string? Country, string? StateOrProvince, string? City, int? LocationId, string? UnparsedAddress,
     decimal? Latitude, decimal? Longitude, string? PublicRemarks, Guid? PostPublicId, string ListAgentKey, DateTimeOffset? OnMarketDate,
     DateTimeOffset? ExpirationDate, DateTimeOffset CreatedAt, DateTimeOffset ModificationTimestamp, int Version,
-    IReadOnlyList<PriceChangeDto> PriceHistory, IReadOnlyList<ListingStatus> NextStatuses, IReadOnlyList<ListingMediaDto> Media)
+    IReadOnlyList<PriceChangeDto> PriceHistory, IReadOnlyList<ListingStatus> NextStatuses, IReadOnlyList<ListingMediaDto> Media,
+    DateTimeOffset? HoldUntil = null, bool IsFeatured = false, DateTimeOffset? FeaturedUntil = null, bool IsSponsored = false)
 {
     public static ListingDetailDto From(Listing l) =>
         new(l.Id, l.ListingKey, l.Status, l.Title, l.Purpose, l.PropertyType, l.PropertySubType, l.ListPrice, l.OriginalListPrice, l.ClosePrice,
@@ -35,7 +36,8 @@ public sealed record ListingDetailDto(
             l.CreatedAt, l.ModificationTimestamp, l.Version,
             [.. l.PriceHistory.OrderBy(c => c.ChangedAt).ThenBy(c => c.Id).Select(c => new PriceChangeDto(c.OldPrice, c.NewPrice, c.Currency, c.ChangedBy, c.ChangedAt))],
             ListingStatuses.Next(l.Status),
-            [.. l.Media.OrderBy(m => m.SortOrder).Select(m => new ListingMediaDto(m.Kind, m.Url, m.AssetId, m.Caption, m.SortOrder))]);
+            [.. l.Media.OrderBy(m => m.SortOrder).Select(m => new ListingMediaDto(m.Kind, m.Url, m.AssetId, m.Caption, m.SortOrder))],
+            l.HoldUntil, l.IsFeatured, l.FeaturedUntil, l.IsSponsored);
 }
 
 /// <summary>One page of listings and the total across all pages.</summary>

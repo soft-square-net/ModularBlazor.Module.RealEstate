@@ -131,6 +131,13 @@
             </div>
           </div>
           <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-expires">@L["Expires on (UTC)"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-expires" class="mud-input-slot" dir="ltr" type="date" @bind="_form.ExpiresOn" />
+            </div>
+            <div class="mud-input-helper-text">@L["An Active listing becomes Expired on this day, by itself. Empty: no expiry."]</div>
+          </div>
+          <div class="mud-input-control">
             <label class="mud-input-label" for="mn-country">@L["Country (ISO code)"]</label>
             <div class="mud-input-wrapper">
               <input id="mn-country" class="mud-input-slot" dir="ltr" @bind="_form.Country" maxlength="2" />
@@ -204,6 +211,10 @@
           </button>
           @if (_form.Id is not null)
           {
+            @if (_form.NextStatuses.Contains(6))
+            {
+              <label class="mn-inline">@L["Hold for (days)"] <input class="mud-input-slot" dir="ltr" type="number" min="0" max="90" style="inline-size:5rem" @bind="_holdDays" /></label>
+            }
             @foreach (var next in _form.NextStatuses)
             {
               var to = next;
@@ -217,6 +228,25 @@
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
         </div>
       </form>
+      @if (_form.Id is not null && _form.Status is 2 or 3)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Promotion"]</h3>
+        @if (_form.IsFeatured)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">
+            @(_form.IsSponsored ? L["Sponsored"] : L["Featured"]) — @L["until {0}", _form.FeaturedUntil?.ToLocalTime().ToString("yyyy-MM-dd")]
+          </p>
+        }
+        <div class="mn-row-actions">
+          <label class="mn-inline">@L["Days"] <input class="mud-input-slot" dir="ltr" type="number" min="1" max="365" style="inline-size:5rem" @bind="_featureDays" /></label>
+          <label class="mn-inline"><input type="checkbox" @bind="_sponsored" /> @L["Sponsored (paid)"]</label>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="FeatureAsync" disabled="@Busy">@(_form.IsFeatured ? L["Change promotion"] : L["Promote"])</button>
+          @if (_form.IsFeatured)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="UnfeatureAsync" disabled="@Busy">@L["End promotion"]</button>
+          }
+        </div>
+      }
       @if (_form.Id is not null)
       {
         <h3 class="mud-typography mud-typography-subtitle1">@L["Photos and files"]</h3>
@@ -316,7 +346,11 @@
     public bool? Furnished { get; init; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
-    public DateTimeOffset? ExpirationDate { get; init; }
+    public DateTime? ExpiresOn { get; set; }
+    public DateTimeOffset? HoldUntil { get; init; }
+    public bool IsFeatured { get; init; }
+    public DateTimeOffset? FeaturedUntil { get; init; }
+    public bool IsSponsored { get; init; }
     public Guid? PostPublicId { get; init; }
   }
 
@@ -490,7 +524,8 @@
     BathroomsTotalInteger = d.BathroomsTotalInteger, LivingArea = d.LivingArea is { } a ? (decimal)a : null,
     Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, LocationId = d.LocationId, UnparsedAddress = d.UnparsedAddress,
     PublicRemarks = d.PublicRemarks, YearBuilt = d.YearBuilt, Furnished = d.Furnished, Latitude = d.Latitude,
-    Longitude = d.Longitude, ExpirationDate = d.ExpirationDate, PostPublicId = d.PostPublicId,
+    Longitude = d.Longitude, ExpiresOn = d.ExpirationDate?.UtcDateTime.Date, PostPublicId = d.PostPublicId,
+    HoldUntil = d.HoldUntil, IsFeatured = d.IsFeatured == true, FeaturedUntil = d.FeaturedUntil, IsSponsored = d.IsSponsored == true,
     Media = [.. d.Media.OrderBy(m => m.SortOrder).Select(m => new MediaRow { Kind = m.Kind, Url = m.Url, AssetId = m.AssetId, Caption = m.Caption })],
   };
 
@@ -503,7 +538,7 @@
     BathroomsTotalInteger = f.BathroomsTotalInteger, LivingArea = f.LivingArea is { } a ? (double)a : null,
     YearBuilt = f.YearBuilt, Furnished = f.Furnished, Country = Blank(f.Country), StateOrProvince = Blank(f.StateOrProvince),
     City = Blank(f.City), LocationId = f.LocationId, UnparsedAddress = Blank(f.UnparsedAddress), Latitude = f.Latitude, Longitude = f.Longitude,
-    PublicRemarks = Blank(f.PublicRemarks), ExpirationDate = f.ExpirationDate, PostPublicId = f.PostPublicId,
+    PublicRemarks = Blank(f.PublicRemarks), ExpirationDate = f.ExpiresOn is { } day ? new DateTimeOffset(DateTime.SpecifyKind(day.Date, DateTimeKind.Utc)) : null, PostPublicId = f.PostPublicId,
   };
 
   private async Task SaveAsync()
@@ -536,9 +571,40 @@
     {
       var moved = publishing
         ? await Api.PublishListingAsync(id, new PublishRequest { Version = version, ComingSoon = to == 2 })
-        : await Api.ChangeListingStatusAsync(id, new StatusChange { Version = version, To = to, ClosePrice = closePrice });
+        : await Api.ChangeListingStatusAsync(id, new StatusChange
+          {
+            Version = version, To = to, ClosePrice = closePrice,
+            HoldUntil = to == 6 && _holdDays > 0 ? DateTimeOffset.UtcNow.AddDays(_holdDays) : null // on hold: back on the market by itself
+          });
       await MudTail.ToastAsync(L["Listing #{0} is now {1}.", id, StatusText(moved.Status)], "success");
       _form = ToForm(moved);
+    }, then: LoadAsync);
+  }
+
+  private int _holdDays = 7;
+  private int _featureDays = 30;
+  private bool _sponsored;
+
+  private async Task FeatureAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      var featured = await Api.FeatureListingAsync(id, new FeatureRequest { Version = version, Until = DateTimeOffset.UtcNow.AddDays(Math.Clamp(_featureDays, 1, 365)), Sponsored = _sponsored });
+      await MudTail.ToastAsync(L["Listing #{0} is promoted.", id], "success");
+      _form = ToForm(featured);
+    }, then: LoadAsync);
+  }
+
+  private async Task UnfeatureAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      _form = ToForm(await Api.UnfeatureListingAsync(id, version));
+      await MudTail.ToastAsync(L["The promotion of listing #{0} ended.", id], "success");
     }, then: LoadAsync);
   }
 

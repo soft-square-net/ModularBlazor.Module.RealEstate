@@ -207,7 +207,19 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.Property<DateTimeOffset?>("ExpirationDate")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
+                    b.Property<DateTimeOffset?>("FeaturedUntil")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<bool?>("Furnished")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<DateTimeOffset?>("HoldUntil")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<bool>("IsSponsored")
                         .HasColumnType("BOOLEAN");
 
                     b.Property<decimal?>("Latitude")
@@ -308,6 +320,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("LocationId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("IsFeatured", "Status");
 
                     b.HasIndex("Status", "Purpose", "City");
 

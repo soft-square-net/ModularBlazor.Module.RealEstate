@@ -5,7 +5,7 @@ using soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.ChangeStatus;
 namespace soft.square.net.WebApi.Modules.RealEstate.Web.Listings;
 
 /// <summary>The request body of a status change.</summary>
-public sealed record StatusChange(int Version, ListingStatus To, decimal? ClosePrice);
+public sealed record StatusChange(int Version, ListingStatus To, decimal? ClosePrice, DateTimeOffset? HoldUntil = null);
 
 /// <summary>POST /listings/{id}/status: move a listing along its lifecycle, except putting it on the public site (that is Publish).</summary>
 public sealed class ChangeStatus : IEndpoint
@@ -17,7 +17,7 @@ public sealed class ChangeStatus : IEndpoint
             .WithSummary("Move a listing to another status (403 for Active or Coming Soon: use publish).");
 
     private static async Task<Results<Ok<ListingDetailDto>, ProblemHttpResult>> HandleAsync(int id, StatusChange change, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new ChangeListingStatusCommand(id, change.Version, change.To, change.ClosePrice, MayPublish: false), ct)).ToOkResult();
+        (await sender.Send(new ChangeListingStatusCommand(id, change.Version, change.To, change.ClosePrice, MayPublish: false, change.HoldUntil), ct)).ToOkResult();
 }
 
 /// <summary>The request body of a publish.</summary>

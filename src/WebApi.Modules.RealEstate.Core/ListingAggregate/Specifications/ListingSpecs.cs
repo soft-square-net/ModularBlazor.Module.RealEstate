@@ -69,8 +69,23 @@ public sealed class ListingsPageSpec : Specification<Listing>
                 || (l.PublicRemarks != null && l.PublicRemarks.ToLower().Contains(term)));
         }
         if (filter.PublicOnly) q.Include(l => l.Media); // the cover of each card
-        q.OrderByDescending(l => l.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize)
+        // The public search shows promoted listings first (a flag the lifecycle job keeps), then the newest.
+        if (filter.PublicOnly) q.OrderByDescending(l => l.IsFeatured).ThenByDescending(l => l.Id);
+        else q.OrderByDescending(l => l.Id);
+        q.Skip((page - 1) * pageSize).Take(pageSize)
             .AsNoTracking();
     }
+}
+
+/// <summary>
+/// The listings time has something to do with: a hold that ended, an Active one past its expiration date, a promotion that ended.
+/// Tracked, oldest first, at most <paramref name="max"/>; the job loops until none are left.
+/// </summary>
+public sealed class DueListingsSpec : Specification<Listing>
+{
+    public DueListingsSpec(DateTimeOffset now, int max) =>
+        Query.Where(l => (l.Status == ListingStatus.Hold && l.HoldUntil != null && l.HoldUntil <= now)
+                      || (l.Status == ListingStatus.Active && l.ExpirationDate != null && l.ExpirationDate <= now)
+                      || (l.IsFeatured && l.FeaturedUntil != null && l.FeaturedUntil <= now))
+            .OrderBy(l => l.Id).Take(max);
 }

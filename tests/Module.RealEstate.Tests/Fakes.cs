@@ -96,6 +96,8 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Put ? Json(LeadJson.Replace("\"status\": 0", "\"status\": 1").Replace("\"version\": 0", "\"version\": 1"))
             : path == "/api/realestate/leads/5?version=0" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path is "/api/realestate/listings/2" or "/api/realestate/listings/2/media" ? Json(Detail)
+            : path == "/api/realestate/listings/2/featured" && request.Method == HttpMethod.Put
+                ? Json(Detail.Replace("\"version\": 2", "\"version\": 3").Replace("\"priceHistory\"", "\"isFeatured\": true, \"isSponsored\": true, \"featuredUntil\": \"2027-01-20T09:00:00Z\", \"priceHistory\""))
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);
