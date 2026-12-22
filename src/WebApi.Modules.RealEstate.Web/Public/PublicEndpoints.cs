@@ -19,6 +19,14 @@ public static class PublicEndpoints
             })
             .AllowAnonymous().WithName("RealEstate_PublicPage").WithSummary("A public page (the search, or one listing on the market) for Module.Site's module pages.");
 
+        pub.MapPost("/pages", async (HttpContext http, PagePost body, ISender sender, CancellationToken ct, string? lang = null, string? @base = null, string? path = null) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new PostPublicFormCommand(lang, @base, path, body.Fields), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("RealEstate_PublicPagePost")
+            .WithSummary("A form posted to a public page, forwarded by Module.Site (the enquiry form of a listing); answers the page to show.");
+
         pub.MapGet("/lead-consent", async (ISender sender, CancellationToken ct, string? lang = null) => (await sender.Send(new GetLeadConsentQuery(lang), ct)).ToOkResult())
             .AllowAnonymous().WithName("RealEstate_LeadConsent").WithSummary("The consent text a visitor accepts before sending an enquiry, in their language.");
 
@@ -34,3 +42,6 @@ public static class PublicEndpoints
 
 /// <summary>What a visitor sends: the listing's public key, who they are, how to answer, and consent. <c>Website</c> is a honeypot: leave it empty.</summary>
 public sealed record LeadRequest(Guid ListingKey, string? Name, string? Phone, string? Email, string? Message, string? Language, bool Consent, string? Website = null);
+
+/// <summary>What Module.Site forwards from a posted form: the fields as the reader sent them (and nothing of the reader's request).</summary>
+public sealed record PagePost(Dictionary<string, string>? Fields);

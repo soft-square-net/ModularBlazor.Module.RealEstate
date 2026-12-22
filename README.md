@@ -291,17 +291,25 @@ see it. Leads are personal data, so the rules are strict and written down here.
 - **Spam guard, no third-party keys.** A honeypot field (`website`: a bot fills it, nothing is stored, the answer looks like success) and a
   per-agency cap (`RealEstate:LeadsPerHour`, default 60; over it the API answers 503 "try again in a while"). A listing that is not on the
   market answers 404, the same as an unknown one.
-- **Retention.** `RealEstate:LeadRetentionMonths` (default 24, 1 to 120) sets each lead's `expiresAt`. `POST /leads/purge` deletes the
-  expired ones (1000 per call). **It is an endpoint, not a scheduled job:** this module template has no scheduler, so run it daily from the
-  host's scheduler or by hand ("Delete expired" on the Leads page).
+- **Retention.** `RealEstate:LeadRetentionMonths` (default 24, 1 to 120) sets each lead's `expiresAt`. A background job
+  (`LeadRetentionJob`, started with the module) deletes the expired leads of **every active tenant**, 1000 a round and more rounds until one is
+  short: first about 3 minutes after the module starts, then every `RealEstate:LeadPurgeIntervalHours` (default 6, up to 168; **0 switches the job
+  off**). A tenant that fails is logged and the others go on. The manual way stays: `POST /leads/purge` and "Delete expired" on the Leads page.
 - **Rights of the visitor.** *See my data:* `GET /leads/{id}`. *Erase:* `DELETE /leads/{id}?version=` (gone for good). *Export:* `GET /leads/export`
   (CSV, UTF-8 with a byte order mark so Excel reads Arabic; cells that start with `= + - @` are neutralised against formula injection).
 - **Inbox page** `/realestate/leads` (menu "Leads"): list with filters, open a lead (consent, dates, status, private note), erase in two steps,
   copy the CSV to the clipboard, delete expired.
 
-Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:PrivacyUrl` (shown with the consent text).
+- **Public enquiry form** (off by default). A listing's page can show the form (name, phone, email, message, the unticked consent box with the
+  server's consent text, the privacy link, a hidden honeypot). It needs **two settings, together**: `RealEstate:LeadForm=true` here, and
+  `Site:ModulePages:realestate:AcceptForms=true` in Module.Site (this needs the Site release with "forms that post"; Site refuses a page with a
+  post form while it does not accept forms, so turn Site's on first). The form posts to `{folder}/{id}/inquire`; Site forwards the fields (and
+  nothing of the reader's request: no address, no cookies) to `POST /api/realestate/public/pages`, and the module answers the page to show: a
+  thank-you, the form again with what to fix (status 400), or "try later" (429). It is the same `SubmitLeadCommand` as the API, so the
+  consent, honeypot and hourly cap are the same. The listing is named by its public key in the form as well as by the address, and the answer
+  page is never cached and never indexed.
 
-**Not yet:** the public lead *form* on the script-free listing pages. Module.Site's module-pages contract allows only `GET` forms, so a page
-cannot post a lead yet; today a Site/Widgets form or any other front end posts to the public endpoint. A small Site change (a `POST` form with
-an anti-forgery token, rate limit and the consent box) is the next step, and it is a change to Module.Site, so it needs its own PR.
+Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
+`RealEstate:LeadPurgeIntervalHours`.
+
 Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).

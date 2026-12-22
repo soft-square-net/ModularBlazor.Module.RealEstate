@@ -820,6 +820,58 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "A form posted to a public page, forwarded by Module.Site (the enquiry form of a listing); answers the page to show.",
+        "operationId": "RealEstate_PublicPagePost",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagePost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/realestate/public/lead-consent": {
@@ -1839,6 +1891,23 @@
           }
         }
       },
+      "PagePost": {
+        "required": [
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PriceChangeDto": {
         "required": [
           "oldPrice",
@@ -1945,6 +2014,11 @@
             "items": {
               "type": "object"
             }
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "default": 200
           }
         }
       },

@@ -77,7 +77,7 @@ public static class PublicHtml
         return html.Append("</ul>").ToString();
     }
 
-    public static string Detail(string lang, string folder, Listing l)
+    public static string Detail(string lang, string folder, Listing l, string? leadForm = null)
     {
         var html = new StringBuilder("<article class=\"re-detail\"><p class=\"re-price\"><strong>").Append(E(Price(lang, l))).Append("</strong> <span class=\"meta\">")
             .Append(E(PurposeName(lang, l.Purpose))).Append("</span></p><dl class=\"re-facts\">");
@@ -107,9 +107,46 @@ public static class PublicHtml
                     .Append(E(m.Caption ?? (m.Kind == MediaKind.Brochure ? Text(lang, "كتيّب", "Brochure") : Text(lang, "جولة 360°", "360° tour")))).Append("</a></li>");
             html.Append("</ul>");
         }
+        if (leadForm is not null) html.Append(leadForm);
         html.Append("<p><a href=\"").Append(E(folder)).Append("\">").Append(E(Text(lang, "العودة إلى البحث", "Back to search"))).Append("</a></p></article>");
         return html.ToString();
     }
+
+    /// <summary>The names of the enquiry form's fields; the form posts to <c>{folder}/{id}/inquire</c>.</summary>
+    public const string InquirePath = "inquire";
+
+    /// <summary>
+    /// The enquiry form of a listing: name, phone, email, message, the consent box (never ticked) with the server's consent text and the
+    /// privacy link, and a hidden honeypot field. <paramref name="values"/> are what the visitor typed (shown again after a mistake),
+    /// <paramref name="error"/> what to fix. The listing is named by its public key, never by a guessable number alone.
+    /// </summary>
+    public static string LeadForm(string lang, string folder, Listing l, string consent, string? privacyUrl, IReadOnlyDictionary<string, string>? values, string? error)
+    {
+        string V(string name) => values is not null && values.TryGetValue(name, out var v) ? v : "";
+        var html = new StringBuilder("<form method=\"post\" action=\"").Append(E(folder)).Append('/').Append(l.Id.ToString(CultureInfo.InvariantCulture)).Append('/').Append(InquirePath)
+            .Append("\" class=\"re-lead\" id=\"inquire\"><h2>").Append(E(Text(lang, "استفسر عن هذا العقار", "Ask about this property"))).Append("</h2>");
+        if (error is not null) html.Append("<p class=\"re-error\" role=\"alert\">").Append(E(error)).Append("</p>");
+        html.Append("<input type=\"hidden\" name=\"listing\" value=\"").Append(l.ListingKey).Append("\">")
+            .Append("<label>").Append(E(Text(lang, "الاسم", "Name"))).Append(" <input name=\"name\" maxlength=\"120\" required value=\"").Append(E(V("name"))).Append("\"></label>")
+            .Append("<label>").Append(E(Text(lang, "الهاتف", "Phone"))).Append(" <input name=\"phone\" type=\"tel\" maxlength=\"40\" value=\"").Append(E(V("phone"))).Append("\"></label>")
+            .Append("<label>").Append(E(Text(lang, "البريد الإلكتروني", "Email"))).Append(" <input name=\"email\" type=\"email\" maxlength=\"200\" value=\"").Append(E(V("email"))).Append("\"></label>")
+            .Append("<label>").Append(E(Text(lang, "الرسالة", "Message"))).Append(" <textarea name=\"message\" rows=\"4\" maxlength=\"2000\">").Append(E(V("message"))).Append("</textarea></label>")
+            .Append("<div hidden aria-hidden=\"true\"><label>Website <input name=\"website\" tabindex=\"-1\" autocomplete=\"off\"></label></div>")
+            .Append("<label class=\"re-consent\"><input type=\"checkbox\" name=\"consent\" value=\"on\" required> ").Append(E(consent)).Append("</label>");
+        if (!string.IsNullOrWhiteSpace(privacyUrl) && IsSafeLink(privacyUrl))
+            html.Append("<p class=\"re-privacy\"><a href=\"").Append(E(privacyUrl)).Append("\" rel=\"noopener noreferrer\">").Append(E(Text(lang, "سياسة الخصوصية", "Privacy policy"))).Append("</a></p>");
+        return html.Append("<button type=\"submit\">").Append(E(Text(lang, "إرسال", "Send"))).Append("</button></form>").ToString();
+    }
+
+    /// <summary>The page after an enquiry was received.</summary>
+    public static string LeadThanks(string lang, string folder, Listing l) =>
+        "<article class=\"re-detail\"><p class=\"re-thanks\" role=\"status\">" + E(Text(lang, "شكراً، وصلنا استفسارك وسيرد عليك الوكيل قريباً.", "Thank you. Your enquiry was sent and the agent will answer you soon."))
+        + "</p><p><a href=\"" + E(folder) + "/" + l.Id.ToString(CultureInfo.InvariantCulture) + "\">" + E(l.Title) + "</a></p></article>";
+
+    /// <summary>A privacy address is the site's own (<c>/privacy</c>) or https; nothing else is linked.</summary>
+    public static bool IsSafeLink(string url) =>
+        url.Length <= 500 && url.All(c => c > ' ' && c is not ('"' or '<' or '>' or '\\'))
+        && ((url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Photos, then floor plans, as figures with their captions. Addresses were checked when saved (https or the site's own).</summary>
     private static void Gallery(StringBuilder html, string lang, Listing l)
