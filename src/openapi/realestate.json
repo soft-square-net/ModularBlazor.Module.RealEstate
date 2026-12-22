@@ -492,6 +492,66 @@
           }
         }
       }
+    },
+    "/api/realestate/public/pages": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "A public page (the search, or one listing on the market) for Module.Site's module pages.",
+        "operationId": "RealEstate_PublicPage",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1157,6 +1217,82 @@
           }
         }
       },
+      "PublicLink": {
+        "required": [
+          "name",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicPage": {
+        "required": [
+          "title",
+          "description",
+          "html",
+          "canonical",
+          "previous",
+          "next",
+          "noIndex",
+          "breadcrumbs",
+          "jsonLd"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "html": {
+            "type": "string"
+          },
+          "canonical": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previous": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noIndex": {
+            "type": "boolean"
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLink"
+            }
+          },
+          "jsonLd": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "PublishRequest": {
         "required": [
           "version"
@@ -1233,6 +1369,9 @@
     },
     {
       "name": "Locations"
+    },
+    {
+      "name": "Public"
     }
   ]
 }
