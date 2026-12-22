@@ -27,6 +27,23 @@ public static class PublicEndpoints
             .AllowAnonymous().WithName("RealEstate_PublicPagePost")
             .WithSummary("A form posted to a public page, forwarded by Module.Site (the enquiry form of a listing); answers the page to show.");
 
+        pub.MapGet("/listings", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 200, string? lang = null) =>
+                (await sender.Send(new GetPublicFeedQuery(page, pageSize, lang), ct)).ToOkResult())
+            .AllowAnonymous().WithName("RealEstate_PublicFeed")
+            .WithSummary("The listings on the market, oldest first, a page at a time (up to 500): what Module.Seo (sitemap) and Module.Search (index) read.");
+
+        pub.MapGet("/listings/{id:int}", async (int id, ISender sender, CancellationToken ct, string? lang = null) =>
+                (await sender.Send(new GetPublicEntryQuery(id, lang), ct)).ToOkResult())
+            .AllowAnonymous().WithName("RealEstate_PublicEntry").WithSummary("One listing that is on the market, public fields only (404 otherwise).");
+
+        pub.MapGet("/widgets/{type}", async (HttpContext http, string type, ISender sender, CancellationToken ct, string? lang = null, string? @base = null,
+                int limit = 4, string? purpose = null, string? city = null, string? propertyType = null) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new GetPublicWidgetQuery(type, lang, @base, limit, purpose, city, propertyType), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("RealEstate_PublicWidget").WithSummary("An HTML fragment for Module.Widgets: featured or latest listings on the market.");
+
         pub.MapGet("/lead-consent", async (ISender sender, CancellationToken ct, string? lang = null) => (await sender.Send(new GetLeadConsentQuery(lang), ct)).ToOkResult())
             .AllowAnonymous().WithName("RealEstate_LeadConsent").WithSummary("The consent text a visitor accepts before sending an enquiry, in their language.");
 

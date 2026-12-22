@@ -359,3 +359,17 @@ copied into the module (no package reference to Organization).
 and offers a unit picker with a "Set unit" button for a saved listing. Organization is optional: when it is not installed or the caller
 may not read it, the picker is hidden (a listing that already has a unit still shows its id). Setting the unit needs the publish
 right on the listing and on the unit.
+
+## Feeds for other modules (phase T6, part 1)
+
+Three anonymous endpoints under `/api/realestate/public` that Module.Seo (sitemap), Module.Search (index) and Module.Widgets read. Only listings
+that are on the market (Active, Coming Soon) and only public fields: no owner, agent, lead, unit or price history.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /listings?page=&pageSize=&lang=` | a page (up to 500) of `{ id, key, title, summary, text, cover, modifiedAt }`, oldest first so paging is stable, and the total |
+| `GET /listings/{id}?lang=` | the same entry for one listing; 404 when it is not on the market (a reader removes it from its index on 404) |
+| `GET /widgets/{type}?lang=&base=&limit=&purpose=&city=&propertyType=` | an HTML fragment of cards: `featured` (promoted) or `latest`; `limit` 1 to 12 (default 4); `purpose` is `sale` or `rent`; an unknown type is 404 and no match is an empty fragment |
+
+The readers (the Seo, Widgets and Search PRs of phase T6) call these through the gateway. The module's own events (`realestate.listing-*.v1`)
+already tell Search when to re-read an entry.
