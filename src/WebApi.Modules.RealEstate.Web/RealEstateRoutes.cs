@@ -1,6 +1,7 @@
 using Carter;
 using Listings = soft.square.net.WebApi.Modules.RealEstate.Web.Listings;
 using Public = soft.square.net.WebApi.Modules.RealEstate.Web.Public;
+using Leads = soft.square.net.WebApi.Modules.RealEstate.Web.Leads;
 using Locations = soft.square.net.WebApi.Modules.RealEstate.Web.Locations;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
@@ -25,6 +26,15 @@ public sealed class RealEstateRoutes : ICarterModule
         Listings.ChangeStatus.Map(listings);
         Listings.Publish.Map(listings);
         Listings.Delete.Map(listings);
+
+        var leads = app.MapGroup("/leads").WithTags("Leads").AddEndpointFilter<RealEstateProblemsFilter>();
+
+        Leads.List.Map(leads);
+        Leads.Export.Map(leads);
+        Leads.GetById.Map(leads);
+        Leads.Follow.Map(leads);
+        Leads.Delete.Map(leads);
+        Leads.Purge.Map(leads);
 
         var locations = app.MapGroup("/locations").WithTags("Locations").AddEndpointFilter<RealEstateProblemsFilter>();
 

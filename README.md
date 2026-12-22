@@ -275,3 +275,33 @@ Not yet: an interactive map and the XR tab (floor plans, 360 rooms). MudTail's O
 (not in a release), so the page links to OpenStreetMap instead of loading a map.
 
 
+
+## Leads (phase T4)
+
+A visitor's enquiry about a listing is a **lead**. It belongs to the agency (tenant) that owns the listing; only users with `realestate.leads`
+see it. Leads are personal data, so the rules are strict and written down here.
+
+- **Consent.** The server owns the consent text (Arabic and English, `GET /api/realestate/public/lead-consent?lang=`); the form must show it
+  beside an **unticked** box, and `POST /api/realestate/public/leads` refuses without `consent: true`. The lead stores the exact text the
+  visitor accepted, when, and the language. The text mentions the retention time; have the agency's counsel check it (Egypt: Law 151 of 2020).
+- **Minimal data.** Name, a phone number or an email (at least one), an optional message. Phones accept Arabic digits. Nothing else (no IP
+  address, no user agent) is stored.
+- **Never published.** Not in public pages, JSON-LD, the sitemap or events. The `realestate.lead-received.v1` event carries ids only
+  (`leadId`, `listingId`, `agentKey`); a subscriber that may read the lead asks the API. No email or push is sent by this module.
+- **Spam guard, no third-party keys.** A honeypot field (`website`: a bot fills it, nothing is stored, the answer looks like success) and a
+  per-agency cap (`RealEstate:LeadsPerHour`, default 60; over it the API answers 503 "try again in a while"). A listing that is not on the
+  market answers 404, the same as an unknown one.
+- **Retention.** `RealEstate:LeadRetentionMonths` (default 24, 1 to 120) sets each lead's `expiresAt`. `POST /leads/purge` deletes the
+  expired ones (1000 per call). **It is an endpoint, not a scheduled job:** this module template has no scheduler, so run it daily from the
+  host's scheduler or by hand ("Delete expired" on the Leads page).
+- **Rights of the visitor.** *See my data:* `GET /leads/{id}`. *Erase:* `DELETE /leads/{id}?version=` (gone for good). *Export:* `GET /leads/export`
+  (CSV, UTF-8 with a byte order mark so Excel reads Arabic; cells that start with `= + - @` are neutralised against formula injection).
+- **Inbox page** `/realestate/leads` (menu "Leads"): list with filters, open a lead (consent, dates, status, private note), erase in two steps,
+  copy the CSV to the clipboard, delete expired.
+
+Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:PrivacyUrl` (shown with the consent text).
+
+**Not yet:** the public lead *form* on the script-free listing pages. Module.Site's module-pages contract allows only `GET` forms, so a page
+cannot post a lead yet; today a Site/Widgets form or any other front end posts to the public endpoint. A small Site change (a `POST` form with
+an anti-forgery token, rate limit and the consent box) is the next step, and it is a change to Module.Site, so it needs its own PR.
+Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).

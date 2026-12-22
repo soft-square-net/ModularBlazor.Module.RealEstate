@@ -1,0 +1,92 @@
+using System.Text.Json;
+using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.Module.RealEstate.Pages;
+
+namespace soft.square.net.Module.RealEstate.Tests;
+
+/// <summary>The Leads inbox against a fake API (bUnit): list, open with the consent text, follow up, erase in two steps, Arabic texts. Golden/leads.{culture}.html hold its markup.</summary>
+public sealed class LeadsPageTests : RealEstateTestContext
+{
+    private IRenderedComponent<Leads> Loaded()
+    {
+        var cut = Render<Leads>();
+        cut.WaitForAssertion(() => cut.Find(".mn-pager span").TextContent.ShouldNotBeEmpty());
+        return cut;
+    }
+
+    private IRenderedComponent<Leads> Opened()
+    {
+        var cut = Loaded();
+        cut.InvokeAsync(() => cut.FindComponent<MudTailDataTable>().Instance.OnRowClick.InvokeAsync("5"));
+        cut.WaitForAssertion(() => cut.Find("#mn-lead-status"));
+        return cut;
+    }
+
+    [Fact]
+    public void It_reads_the_first_page_of_leads()
+    {
+        var cut = Loaded();
+
+        Api.Calls.ShouldBe([("GET", "/api/realestate/leads?page=1&pageSize=20")]);
+        cut.Find(".mn-pager span").TextContent.ShouldBe("Page 1 of 1 (1 leads)");
+    }
+
+    [Fact]
+    public void A_lead_opens_with_the_consent_the_visitor_accepted_and_what_they_typed_marked_dir_auto()
+    {
+        var cut = Opened();
+
+        cut.Find(".mn-facts").TextContent.ShouldContain("أوافق على حفظ بياناتي");
+        cut.FindAll(".mn-facts dd")[0].GetAttribute("dir").ShouldBe("auto");
+        cut.FindAll(".mn-facts dd")[1].GetAttribute("dir").ShouldBe("ltr"); // a phone number
+    }
+
+    [Fact]
+    public void Following_up_sends_the_version_read_the_status_and_the_note()
+    {
+        var cut = Opened();
+
+        cut.Find("#mn-lead-status").Change("1");
+        cut.Find("#mn-lead-note").Change("called, viewing Friday");
+        cut.Find("form.mn-form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/realestate/leads/5")));
+        using var body = JsonDocument.Parse(Api.Bodies.Last());
+        body.RootElement.GetProperty("version").GetInt32().ShouldBe(0);
+        body.RootElement.GetProperty("status").GetInt32().ShouldBe(1);
+        body.RootElement.GetProperty("note").GetString().ShouldBe("called, viewing Friday");
+    }
+
+    [Fact]
+    public void Erasing_needs_a_second_click_and_deletes_at_the_version_read()
+    {
+        var cut = Opened();
+
+        cut.Find("#mn-erase").Click();
+        Api.Calls.ShouldNotContain(c => c.Method == "DELETE");
+        cut.Find("#mn-erase-confirm").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("DELETE", "/api/realestate/leads/5?version=0")));
+    }
+
+    [Fact]
+    public void In_arabic_every_text_is_arabic() => InCulture("ar", () =>
+    {
+        var cut = Loaded();
+
+        cut.Find(".mn-pager span").TextContent.ShouldBe("الصفحة 1 من 1 (1 استفسار)");
+        cut.Find("#mn-copy-csv").TextContent.ShouldBe("نسخ CSV");
+        cut.FindAll("#mn-lead-filter-status option").Select(o => o.TextContent.Trim()).ShouldContain("تم التواصل");
+    });
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void The_page_matches_its_golden_file(string culture) => InCulture(culture, () =>
+    {
+        var cut = Opened();
+
+        // Times are shown in the machine's time zone (the page uses ToLocalTime), so the golden file holds a placeholder.
+        Golden.Match($"leads.{culture}", System.Text.RegularExpressions.Regex.Replace(cut.Markup, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", "yyyy-MM-dd HH:mm"));
+    });
+}
