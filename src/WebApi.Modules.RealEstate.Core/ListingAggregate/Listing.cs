@@ -78,6 +78,26 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>The promotion was paid for: the public page says "Sponsored" instead of "Featured".</summary>
     public bool IsSponsored { get; private set; }
 
+    /// <summary>The Organization unit (an agency branch, a team) the listing belongs to; null for none. Rights granted on the unit cover the listing.</summary>
+    public Guid? UnitId { get; private set; }
+
+    /// <summary>The unit's path in the organization tree (<c>/{root}/.../{unit}</c>, 32-digit ids); null without a unit.</summary>
+    public string? UnitPath { get; private set; }
+
+    /// <summary>The grant scopes of the listing: <c>unit:{id}</c> for its unit and every ancestor (a grant on a unit covers what is below it).</summary>
+    public IReadOnlyList<string> Scopes => UnitPathRules.Scopes(UnitPath);
+
+    /// <summary>Puts the listing in a unit (or takes it out with null). Validates the path; closed and canceled listings are final.</summary>
+    public void SetUnit(Guid? unitId, string? unitPath, DateTimeOffset now)
+    {
+        if (Status is ListingStatus.Closed or ListingStatus.Canceled) throw new DomainException($"A {Status} listing cannot be changed.");
+        var path = UnitPathRules.Require(unitId, unitPath);
+        if (unitId == UnitId && path == UnitPath) return;
+        UnitId = unitId;
+        UnitPath = path;
+        Touch(now);
+    }
+
     public const int MaxHoldDays = 90;
     public const int MaxFeaturedDays = 365;
 

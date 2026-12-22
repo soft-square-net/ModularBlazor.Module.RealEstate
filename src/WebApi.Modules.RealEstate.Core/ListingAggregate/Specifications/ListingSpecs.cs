@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
 /// <summary>One listing with its price history, tracked (for changing it).</summary>
@@ -33,15 +35,39 @@ public sealed record ListingFilter(
     bool PublicOnly = false);
 
 /// <summary>
+/// Whose listings a staff list may show when the caller's right is not tenant-wide: the caller's own, and those in a unit
+/// the right was granted on (<paramref name="UnitIds"/>, 32-digit ids; a unit covers the units below it).
+/// </summary>
+public sealed record ListingVisibility(string Me, IReadOnlyList<string> UnitIds);
+
+/// <summary>
 /// One page of the listings that match the filter, newest first (by id: SQLite cannot order by DateTimeOffset), untracked. <c>CountAsync</c> with
 /// the same specification ignores the paging, so it gives the total. Text is lowered on both sides, so it works the
 /// same on every database engine.
 /// </summary>
 public sealed class ListingsPageSpec : Specification<Listing>
 {
-    public ListingsPageSpec(ListingFilter filter, int page, int pageSize)
+    private static Expression<Func<Listing, bool>> VisibleTo(ListingVisibility v)
+    {
+        var me = v.Me;
+        var l = Expression.Parameter(typeof(Listing), "l");
+        Expression body = Expression.Equal(Expression.Property(l, nameof(Listing.ListAgentKey)), Expression.Constant(me));
+        var path = Expression.Property(l, nameof(Listing.UnitPath));
+        var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+        foreach (var id in v.UnitIds.Where(id => id.Length == 32).Distinct())
+        {
+            // The listing's path holds the unit: the unit itself or one below it.
+            var holds = Expression.AndAlso(Expression.NotEqual(path, Expression.Constant(null, typeof(string))),
+                Expression.Call(path, contains, Expression.Constant("/" + id)));
+            body = Expression.OrElse(body, holds);
+        }
+        return Expression.Lambda<Func<Listing, bool>>(body, l);
+    }
+
+    public ListingsPageSpec(ListingFilter filter, int page, int pageSize, ListingVisibility? visibility = null)
     {
         var q = Query;
+        if (visibility is { } v) q.Where(VisibleTo(v));
         // The public site shows only what is on the market (Active, Coming Soon), whatever else is asked for.
         if (filter.PublicOnly) q.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
         if (filter.Status is { } status) q.Where(l => l.Status == status);

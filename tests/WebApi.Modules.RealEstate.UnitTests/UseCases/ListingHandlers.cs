@@ -28,6 +28,16 @@ public class ListingHandlers
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    public ListingHandlers() => GrantEverywhere(_access);
+
+    /// <summary>A caller who holds every permission tenant-wide: the rights checks pass, as they did before unit scopes.</summary>
+    public static void GrantEverywhere(IAccessScopes access)
+    {
+        access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(true);
+        access.ScopesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new[] { AccessScope.Tenant });
+    }
+
     private Listing Stored(int edits = 0)
     {
         var listing = Listing.Create("agent-1", ListingRules.Details(), _clock.Now);
@@ -105,7 +115,7 @@ public class ListingHandlers
     {
         Stored();
 
-        var result = await new ChangeListingStatusHandler(_listings, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
             .Handle(new ChangeListingStatusCommand(1, 0, ListingStatus.Active, null, MayPublish: false), Ct);
 
         result.Status.ShouldBe(ResultStatus.Forbidden);
@@ -117,7 +127,7 @@ public class ListingHandlers
     {
         Stored();
 
-        var result = await new ChangeListingStatusHandler(_listings, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
             .Handle(new ChangeListingStatusCommand(1, 0, ListingStatus.Active, null, MayPublish: true), Ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -132,7 +142,7 @@ public class ListingHandlers
         var listing = Stored();
         listing.ChangeStatus(ListingStatus.Active, null, _clock.Now);
 
-        var result = await new ChangeListingStatusHandler(_listings, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
             .Handle(new ChangeListingStatusCommand(1, 1, ListingStatus.Withdrawn, null, MayPublish: false), Ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -141,7 +151,7 @@ public class ListingHandlers
     [Fact]
     public async Task ListRefusesABadPageAndAnInvertedPriceRange()
     {
-        var handler = new ListListingsHandler(_reader, _options);
+        var handler = new ListListingsHandler(_reader, _access, _options);
 
         (await handler.Handle(new ListListingsQuery(new ListingFilter(), 0), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await handler.Handle(new ListListingsQuery(new ListingFilter(), 1, 51), Ct)).Status.ShouldBe(ResultStatus.Invalid);
@@ -155,7 +165,7 @@ public class ListingHandlers
         _reader.ListAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns([]);
         _reader.CountAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(0);
 
-        var result = await new ListListingsHandler(_reader, _options).Handle(new ListListingsQuery(new ListingFilter(Text: "شقة ٣")), Ct);
+        var result = await new ListListingsHandler(_reader, _access, _options).Handle(new ListListingsQuery(new ListingFilter(Text: "شقة ٣")), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Total.ShouldBe(0);
@@ -166,7 +176,7 @@ public class ListingHandlers
     {
         _reader.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns((Listing?)null);
 
-        (await new GetListingByIdHandler(_reader).Handle(new GetListingByIdQuery(5), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await new GetListingByIdHandler(_reader, _access).Handle(new GetListingByIdQuery(5), Ct)).Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -175,7 +185,7 @@ public class ListingHandlers
         var listing = Stored();
         listing.ChangeStatus(ListingStatus.Active, null, _clock.Now);
 
-        await Should.ThrowAsync<DomainException>(() => new DeleteListingHandler(_listings).Handle(new DeleteListingCommand(1, 1), Ct).AsTask());
+        await Should.ThrowAsync<DomainException>(() => new DeleteListingHandler(_listings, _access).Handle(new DeleteListingCommand(1, 1), Ct).AsTask());
         await _listings.DidNotReceiveWithAnyArgs().DeleteAsync(default!, Ct);
     }
 
@@ -184,7 +194,7 @@ public class ListingHandlers
     {
         Stored();
 
-        (await new DeleteListingHandler(_listings).Handle(new DeleteListingCommand(1, 0), Ct)).Status.ShouldBe(ResultStatus.NoContent);
+        (await new DeleteListingHandler(_listings, _access).Handle(new DeleteListingCommand(1, 0), Ct)).Status.ShouldBe(ResultStatus.NoContent);
         await _listings.Received(1).DeleteAsync(Arg.Any<Listing>(), Arg.Any<CancellationToken>());
     }
 

@@ -126,6 +126,41 @@ public sealed class EfRepositoryListings : IDisposable
         byRemark.Select(l => l.Title).ShouldBe(["Villa 5"]);
     }
     [Fact]
+    public async Task TheVisibilityFilterRunsInTheDatabaseAndTheUnitIsStored()
+    {
+        var branch = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var team = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var other = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var inTeam = await AddAsync(Details(title: "في الفريق"));
+        var elsewhere = await AddAsync(Details(title: "في وحدة أخرى"));
+        var unplaced = await AddAsync(Details(title: "بلا وحدة"));
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var a = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(inTeam.Id), Ct))!;
+            a.SetUnit(team, $"/{UnitPathRules.Id(branch)}/{UnitPathRules.Id(team)}", Now);
+            await repo.UpdateAsync(a, Ct);
+            var b = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(elsewhere.Id), Ct))!;
+            b.SetUnit(other, "/" + UnitPathRules.Id(other), Now);
+            await repo.UpdateAsync(b, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var reader = new EfRepository<Listing>(read);
+        var stored = (await reader.FirstOrDefaultAsync(new ListingReadByIdSpec(inTeam.Id), Ct))!;
+        stored.UnitId.ShouldBe(team);
+        stored.Scopes.Count.ShouldBe(2);
+
+        var byBranch = await reader.ListAsync(new ListingsPageSpec(new ListingFilter(), 1, 20, new ListingVisibility("manager", [UnitPathRules.Id(branch)])), Ct);
+        byBranch.Select(l => l.Id).ShouldBe([inTeam.Id]);
+        var asOwner = await reader.ListAsync(new ListingsPageSpec(new ListingFilter(), 1, 20, new ListingVisibility("agent-1", [])), Ct);
+        asOwner.Count.ShouldBe(3); // all three were written by agent-1
+        var nobody = await reader.ListAsync(new ListingsPageSpec(new ListingFilter(), 1, 20, new ListingVisibility("someone", [])), Ct);
+        nobody.ShouldBeEmpty();
+        unplaced.Id.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
     public async Task APromotedListingComesFirstInThePublicSearchAndThePromotionIsStored()
     {
         var older = await AddAsync(Details(title: "الأقدم"), status: ListingStatus.Active);

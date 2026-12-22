@@ -299,6 +299,13 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .HasMaxLength(200)
                         .HasColumnType("NVARCHAR2(200)");
 
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("UnitPath")
+                        .HasMaxLength(512)
+                        .HasColumnType("NVARCHAR2(512)");
+
                     b.Property<string>("UnparsedAddress")
                         .HasMaxLength(300)
                         .HasColumnType("NVARCHAR2(300)");
@@ -320,6 +327,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("LocationId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("UnitId");
 
                     b.HasIndex("IsFeatured", "Status");
 

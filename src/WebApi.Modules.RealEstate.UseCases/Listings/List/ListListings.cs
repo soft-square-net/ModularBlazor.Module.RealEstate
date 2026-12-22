@@ -8,7 +8,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.List;
 /// <summary>One page of the tenant's listings, newest first, narrowed by the filter.</summary>
 public sealed record ListListingsQuery(ListingFilter Filter, int Page = 1, int PageSize = 20) : IQuery<Result<ListingPage>>;
 
-public sealed class ListListingsHandler(IReadRepository<Listing> listings, IOptions<RealEstateOptions> options)
+public sealed class ListListingsHandler(IReadRepository<Listing> listings, IAccessScopes access, IOptions<RealEstateOptions> options)
     : IQueryHandler<ListListingsQuery, Result<ListingPage>>
 {
     public const int MinTextLength = 2;
@@ -25,7 +25,8 @@ public sealed class ListListingsHandler(IReadRepository<Listing> listings, IOpti
         // Arabic digits in a search ("٣٠٠") match what is stored in ASCII.
         filter = filter with { Text = filter.Text is null ? null : ArabicDigits.Normalize(filter.Text) };
 
-        var spec = new ListingsPageSpec(filter, query.Page, query.PageSize);
+        var visibility = await ListingAccess.VisibilityAsync(access, RealEstatePermissions.Read, ct);
+        var spec = new ListingsPageSpec(filter, query.Page, query.PageSize, visibility);
         var items = await listings.ListAsync(spec, ct);
         var total = await listings.CountAsync(spec, ct); // counts without the paging
         return new ListingPage([.. items.Select(ListingDto.From)], query.Page, query.PageSize, total);

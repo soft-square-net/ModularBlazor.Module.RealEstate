@@ -22,7 +22,10 @@ public class LifecycleHandlers
 
     private readonly IRepository<Listing> _listings = Substitute.For<IRepository<Listing>>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
+    private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly TestClock _clock = new();
+
+    public LifecycleHandlers() => ListingHandlers.GrantEverywhere(_access);
 
     private Listing OnMarket(DateTimeOffset? expires = null)
     {
@@ -55,7 +58,7 @@ public class LifecycleHandlers
     {
         var listing = OnMarket();
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(listing);
-        var handler = new FeatureListingHandler(_listings, _clock);
+        var handler = new FeatureListingHandler(_listings, _access, _clock);
 
         (await handler.Handle(new FeatureListingCommand(1, listing.Version + 5, _clock.Now.AddDays(3), false), Ct)).Status.ShouldBe(ResultStatus.Conflict);
         var ok = await handler.Handle(new FeatureListingCommand(1, listing.Version, _clock.Now.AddDays(3), true), Ct);
@@ -73,7 +76,7 @@ public class LifecycleHandlers
         listing.Feature(_clock.Now.AddDays(3), true, _clock.Now);
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(listing);
 
-        var result = await new UnfeatureListingHandler(_listings, _clock).Handle(new UnfeatureListingCommand(1, listing.Version), Ct);
+        var result = await new UnfeatureListingHandler(_listings, _access, _clock).Handle(new UnfeatureListingCommand(1, listing.Version), Ct);
 
         result.Value.IsFeatured.ShouldBeFalse();
     }
