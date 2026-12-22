@@ -73,6 +73,12 @@ public sealed class FakeApi : HttpMessageHandler
           ], "page": 1, "pageSize": 20, "total": 2 }
         """;
 
+    private const string LeadJson = """
+        { "id": 5, "listingId": 2, "agentKey": "agent-1", "status": 0, "name": "منى أحمد", "phone": "+201001234567", "email": null, "message": "هل الشقة متاحة؟",
+          "consentText": "أوافق على حفظ بياناتي", "language": "ar", "consentAt": "2026-12-20T09:00:00Z", "note": null,
+          "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:00:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 0 }
+        """;
+
     private const string Places = """
         [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
           { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
@@ -85,6 +91,10 @@ public sealed class FakeApi : HttpMessageHandler
         if (request.Content is not null) Bodies.Add(request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult());
         var answer = path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
             ? Json(Listings)
+            : path.StartsWith("/api/realestate/leads?", StringComparison.Ordinal) ? Json("{ \"items\": [" + LeadJson + "], \"page\": 1, \"pageSize\": 20, \"total\": 1 }")
+            : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Get ? Json(LeadJson)
+            : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Put ? Json(LeadJson.Replace("\"status\": 0", "\"status\": 1").Replace("\"version\": 0", "\"version\": 1"))
+            : path == "/api/realestate/leads/5?version=0" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path is "/api/realestate/listings/2" or "/api/realestate/listings/2/media" ? Json(Detail)
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
