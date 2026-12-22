@@ -20,7 +20,7 @@ public sealed class ListingsPageTests : RealEstateTestContext
     {
         var cut = Loaded();
 
-        Api.Calls.ShouldBe([("GET", "/api/realestate/listings?page=1&pageSize=20")]);
+        Api.Calls.ShouldBe([("GET", "/api/realestate/listings?page=1&pageSize=20"), ("GET", "/api/realestate/locations")]);
         cut.Find(".mn-pager span").TextContent.ShouldBe("Page 1 of 1 (2 listings)");
     }
 
@@ -38,6 +38,7 @@ public sealed class ListingsPageTests : RealEstateTestContext
         cut.Find("#mn-price").GetAttribute("dir").ShouldBe("ltr");
         cut.Find("#mn-currency").GetAttribute("value").ShouldBe("EGP");
         cut.Find("#mn-country").GetAttribute("value").ShouldBe("EG");
+        cut.FindAll("#mn-place option").Select(o => o.TextContent.Trim()).ShouldBe(["None", "Cairo", "New Cairo"]);
     }
 
     [Fact]
@@ -49,6 +50,15 @@ public sealed class ListingsPageTests : RealEstateTestContext
         cut.FindAll(".mn-actions button").Select(b => b.TextContent.Trim()).ShouldBe(["بحث", "عقار جديد"]);
         cut.Find("label[for=mn-filter-status]").TextContent.ShouldBe("الحالة");
         cut.FindAll("#mn-filter-status option").Select(o => o.TextContent.Trim()).ShouldContain("مسودة");
+    });
+
+    [Fact]
+    public void The_place_choices_are_in_arabic_for_an_arabic_user() => InCulture("ar", () =>
+    {
+        var cut = Loaded();
+        cut.FindAll(".mn-actions button").Last().Click();
+
+        cut.FindAll("#mn-place option").Select(o => o.TextContent.Trim()).ShouldBe(["بلا", "القاهرة", "القاهرة الجديدة"]);
     });
 
     [Theory]

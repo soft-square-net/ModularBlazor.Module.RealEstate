@@ -4,8 +4,8 @@ Real Estate: a runtime module of the [ModularBlazor](https://github.com/soft-squ
 platform, in [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers. It will hold property
 listings, projects and units on top of the Dynamic Fields module, with search, maps, leads and a RESO-aligned API.
 
-> **Status: phase T1 (listing core).** Listings, their lifecycle, price history and API are in place; locations,
-> Dynamic Fields content, map, search page, leads and the RESO Web API come in later phases. The plan, phases and open
+> **Status: phase T1b.** Listings, their lifecycle, price history, API and the location tree are in place; Dynamic
+> Fields starter fields and content, map, search page, leads and the RESO Web API come in later phases. The plan, phases and open
 > questions are in [docs/design.md](docs/design.md). Arabic and right-to-left support is required in every phase. This
 > repository is public: never commit owner or buyer data, API keys or map-provider keys.
 
@@ -40,6 +40,13 @@ Dictionary 2.1 Property resource where it has one (`ListPrice`, `OriginalListPri
 always square metres (`Core/Measures` converts feddan, qirat, sahm, dunam and square feet, and normalises Arabic
 digits). Rules throw `DomainException` (the endpoints answer 409). Not in T1: a location tree, Dynamic Fields content
 (`PostPublicId` links a Content post, nothing creates one yet), map, leads, the RESO Web API.
+
+**Locations (phase T1b).** `Core/LocationAggregate`: a per-tenant tree of governorate, city and district, each with an
+Arabic and an English name and a unique code. A listing's `LocationId` points at the most specific place it knows
+(the use cases check it exists; `locationId` also filters the list, exact match for now, not including the places
+below it). `GET/POST /locations`, `PUT/DELETE /locations/{id}`, and `POST /locations/seed-egypt` (adds Egypt's 27
+governorates that are missing). A place with places under it or listings in it cannot be deleted. The Locations page
+is at `/realestate/locations`. Cities and districts are entered by hand; no list of them is shipped.
 
 **Lifecycle.** `Draft`, `InReview` (the module's own) and the RESO `StandardStatus` values `Coming Soon`, `Active`,
 `Active Under Contract`, `Pending`, `Hold`, `Closed`, `Expired`, `Withdrawn`, `Canceled` (`ListingStatuses.Next` holds

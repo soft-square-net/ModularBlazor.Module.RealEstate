@@ -143,6 +143,18 @@
             </div>
           </div>
           <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-place">@L["Place"]</label>
+            <div class="mud-input-wrapper">
+              <select id="mn-place" class="mud-input-slot" @bind="_form.LocationId">
+                <option value="">@L["None"]</option>
+                @foreach (var place in _places)
+                {
+                  <option value="@place.Id">@PlaceName(place)</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="mud-input-control">
             <label class="mud-input-label" for="mn-city">@L["City"]</label>
             <div class="mud-input-wrapper">
               <input id="mn-city" class="mud-input-slot" dir="auto" @bind="_form.City" maxlength="100" />
@@ -238,6 +250,7 @@
     public string? Country { get; set; } = "EG";
     public string? StateOrProvince { get; set; }
     public string? City { get; set; }
+    public int? LocationId { get; set; }
     public string? UnparsedAddress { get; set; }
     public string? PublicRemarks { get; set; }
     // What the form does not edit yet, kept so a save does not lose it.
@@ -277,8 +290,16 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    if (firstRender) await LoadAsync();
+    if (!firstRender) return;
+    await LoadAsync();
+    await RunAsync(async () => _places = [.. await Api.ListLocationsAsync()], toast: false);
   }
+
+  private IReadOnlyList<LocationDto> _places = [];
+
+  // The place in the user's language, indented by its level in the tree.
+  private string PlaceName(LocationDto place) =>
+    new string('\u00A0', place.Kind * 3) + (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? place.NameAr : place.NameEn);
 
   private async Task LoadAsync()
   {
@@ -347,7 +368,7 @@
     Title = d.Title, Purpose = d.Purpose, PropertyType = d.PropertyType, PropertySubType = d.PropertySubType,
     ListPrice = d.ListPrice is { } p ? (decimal)p : null, Currency = d.Currency, BedroomsTotal = d.BedroomsTotal,
     BathroomsTotalInteger = d.BathroomsTotalInteger, LivingArea = d.LivingArea is { } a ? (decimal)a : null,
-    Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, UnparsedAddress = d.UnparsedAddress,
+    Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, LocationId = d.LocationId, UnparsedAddress = d.UnparsedAddress,
     PublicRemarks = d.PublicRemarks, YearBuilt = d.YearBuilt, Furnished = d.Furnished, Latitude = d.Latitude,
     Longitude = d.Longitude, ExpirationDate = d.ExpirationDate, PostPublicId = d.PostPublicId,
   };
@@ -360,7 +381,7 @@
     ListPrice = f.ListPrice is { } p ? (double)p : null, Currency = f.Currency.Trim(), BedroomsTotal = f.BedroomsTotal,
     BathroomsTotalInteger = f.BathroomsTotalInteger, LivingArea = f.LivingArea is { } a ? (double)a : null,
     YearBuilt = f.YearBuilt, Furnished = f.Furnished, Country = Blank(f.Country), StateOrProvince = Blank(f.StateOrProvince),
-    City = Blank(f.City), UnparsedAddress = Blank(f.UnparsedAddress), Latitude = f.Latitude, Longitude = f.Longitude,
+    City = Blank(f.City), LocationId = f.LocationId, UnparsedAddress = Blank(f.UnparsedAddress), Latitude = f.Latitude, Longitude = f.Longitude,
     PublicRemarks = Blank(f.PublicRemarks), ExpirationDate = f.ExpirationDate, PostPublicId = f.PostPublicId,
   };
 
