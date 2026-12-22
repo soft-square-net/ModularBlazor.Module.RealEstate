@@ -10,7 +10,7 @@ public enum ListingPurpose
 /// What an agent edits on a listing. The names follow the RESO Data Dictionary 2.1 Property resource where it has one
 /// (ListPrice, BedroomsTotal, BathroomsTotalInteger, LivingArea, YearBuilt, Furnished, Country, StateOrProvince, City,
 /// UnparsedAddress, Latitude, Longitude, PublicRemarks, ExpirationDate); Title, Purpose and Currency are this module's.
-/// <see cref="LivingArea"/> is always square metres.
+/// <see cref="LivingArea"/> is always square metres. <see cref="LocationId"/> is a place of the tenant's location tree.
 /// </summary>
 public sealed record ListingDetails(
     string Title,
@@ -32,4 +32,5 @@ public sealed record ListingDetails(
     decimal? Longitude = null,
     string? PublicRemarks = null,
     DateTimeOffset? ExpirationDate = null,
-    Guid? PostPublicId = null);
+    Guid? PostPublicId = null,
+    int? LocationId = null);

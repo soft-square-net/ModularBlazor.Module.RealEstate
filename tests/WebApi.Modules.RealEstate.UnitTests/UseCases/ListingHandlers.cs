@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.UnitTests.Core;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.ChangeStatus;
@@ -19,6 +20,7 @@ public class ListingHandlers
 {
     private readonly IRepository<Listing> _listings = Substitute.For<IRepository<Listing>>();
     private readonly IReadRepository<Listing> _reader = Substitute.For<IReadRepository<Listing>>();
+    private readonly IReadRepository<Location> _places = Substitute.For<IReadRepository<Location>>();
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
     private readonly TestClock _clock = new();
@@ -37,7 +39,7 @@ public class ListingHandlers
     [Fact]
     public async Task CreateNeedsASignedInCaller()
     {
-        var result = await new CreateListingHandler(_listings, _access, _clock).Handle(new CreateListingCommand(ListingRules.Details()), Ct);
+        var result = await new CreateListingHandler(_listings, _places, _access, _clock).Handle(new CreateListingCommand(ListingRules.Details()), Ct);
 
         result.Status.ShouldBe(ResultStatus.Unauthorized);
         await _listings.DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
@@ -49,7 +51,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-7");
         _listings.AddAsync(Arg.Any<Listing>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Listing>());
 
-        var result = await new CreateListingHandler(_listings, _access, _clock).Handle(new CreateListingCommand(ListingRules.Details()), Ct);
+        var result = await new CreateListingHandler(_listings, _places, _access, _clock).Handle(new CreateListingCommand(ListingRules.Details()), Ct);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ListAgentKey.ShouldBe("agent-7");
@@ -64,7 +66,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-1");
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns((Listing?)null);
 
-        var result = await new EditListingHandler(_listings, _access, _events, _clock).Handle(new EditListingCommand(9, 0, ListingRules.Details()), Ct);
+        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock).Handle(new EditListingCommand(9, 0, ListingRules.Details()), Ct);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }
@@ -75,7 +77,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-1");
         Stored(edits: 2);
 
-        var result = await new EditListingHandler(_listings, _access, _events, _clock).Handle(new EditListingCommand(1, 1, ListingRules.Details()), Ct);
+        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock).Handle(new EditListingCommand(1, 1, ListingRules.Details()), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         await _listings.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
@@ -87,7 +89,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-2");
         Stored();
 
-        var result = await new EditListingHandler(_listings, _access, _events, _clock)
+        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock)
             .Handle(new EditListingCommand(1, 0, ListingRules.Details(price: 2_000_000m)), Ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -184,5 +186,32 @@ public class ListingHandlers
 
         (await new DeleteListingHandler(_listings).Handle(new DeleteListingCommand(1, 0), Ct)).Status.ShouldBe(ResultStatus.NoContent);
         await _listings.Received(1).DeleteAsync(Arg.Any<Listing>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateRefusesAnUnknownLocation()
+    {
+        _access.UserId.Returns("agent-1");
+        _places.AnyAsync(Arg.Any<ISpecification<Location>>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await new CreateListingHandler(_listings, _places, _access, _clock)
+            .Handle(new CreateListingCommand(ListingRules.Details() with { LocationId = 99 }), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        await _listings.DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
+    }
+
+    [Fact]
+    public async Task CreateKeepsAKnownLocation()
+    {
+        _access.UserId.Returns("agent-1");
+        _places.AnyAsync(Arg.Any<ISpecification<Location>>(), Arg.Any<CancellationToken>()).Returns(true);
+        _listings.AddAsync(Arg.Any<Listing>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Listing>());
+
+        var result = await new CreateListingHandler(_listings, _places, _access, _clock)
+            .Handle(new CreateListingCommand(ListingRules.Details() with { LocationId = 4 }), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.LocationId.ShouldBe(4);
     }
 }

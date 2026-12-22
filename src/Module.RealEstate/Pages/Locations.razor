@@ -1,0 +1,177 @@
+@page "/realestate/locations"
+@inherits RealEstatePageBase
+
+@*
+  The tenant's location tree: governorates, cities and districts with an Arabic and an English name. Listings point at
+  the most specific place they know. "Add Egypt's governorates" adds the 27 that are missing (safe to press again).
+  Reading needs realestate.read, changing realestate.write.
+*@
+
+<PageHeader Title="@L["Locations"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">@L["The places listings are in: governorates, cities and districts. Reading needs realestate.read, changing realestate.write."]</p>
+    <div class="mn-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="SeedAsync" disabled="@Busy">@L["Add Egypt's governorates"]</button>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="OpenCreate" disabled="@Busy">@L["New place"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-2 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@(_form.Id is null ? L["New place"] : L["Place #{0}", _form.Id])</h2>
+      <form class="mn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="mn-grid">
+          @if (_form.Id is null)
+          {
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="mn-kind">@L["Level"]</label>
+              <div class="mud-input-wrapper">
+                <select id="mn-kind" class="mud-input-slot" @bind="_form.Kind">
+                  <option value="0">@L["Governorate"]</option>
+                  <option value="1">@L["City"]</option>
+                  <option value="2">@L["District"]</option>
+                </select>
+              </div>
+            </div>
+            @if (_form.Kind > 0)
+            {
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="mn-parent">@L["Belongs to"]</label>
+                <div class="mud-input-wrapper">
+                  <select id="mn-parent" class="mud-input-slot" @bind="_form.ParentId" required>
+                    <option value="">@L["Choose"]</option>
+                    @foreach (var parent in _places.Where(p => p.Kind == _form.Kind - 1))
+                    {
+                      <option value="@parent.Id">@PlaceName(parent)</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            }
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="mn-code">@L["Code"]</label>
+              <div class="mud-input-wrapper">
+                <input id="mn-code" class="mud-input-slot" dir="ltr" @bind="_form.Code" required maxlength="60" />
+              </div>
+            </div>
+          }
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-name-ar">@L["Arabic name"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-name-ar" class="mud-input-slot" dir="rtl" lang="ar" @bind="_form.NameAr" required maxlength="100" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-name-en">@L["English name"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-name-en" class="mud-input-slot" dir="ltr" lang="en" @bind="_form.NameEn" required maxlength="100" />
+            </div>
+          </div>
+        </div>
+        <div class="mn-row-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@(_form.Id is null ? L["Add"] : L["Save"])</button>
+          @if (_form.Id is not null)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+          }
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 mn-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenEdit" EmptyText="@L["No places yet. Add Egypt's governorates to start."]" />
+  </section>
+</div>
+
+@code {
+  private sealed class PlaceForm
+  {
+    public int? Id { get; init; }
+    public int Version { get; init; }
+    public int Kind { get; set; }
+    public int? ParentId { get; set; }
+    public string Code { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public string NameEn { get; set; } = "";
+  }
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "level", title = L["Level"].Value, width = "140px" },
+    new { key = "ar", title = L["Arabic name"].Value },
+    new { key = "en", title = L["English name"].Value },
+    new { key = "code", title = L["Code"].Value, width = "200px" },
+  ];
+
+  private MudTailDataTable? _table;
+  private IReadOnlyList<LocationDto> _places = [];
+  private PlaceForm? _form;
+
+  private string KindText(int kind) => kind switch { 0 => L["Governorate"], 1 => L["City"], _ => L["District"] };
+
+  private string PlaceName(LocationDto place) =>
+    System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? place.NameAr : place.NameEn;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync() => await RunAsync(async () =>
+  {
+    _places = [.. await Api.ListLocationsAsync()];
+    if (_table is not null)
+      await _table.SetDataAsync(_places.Select(p => (object)new { id = p.Id.ToString(), level = KindText(p.Kind), ar = p.NameAr, en = p.NameEn, code = p.Code }).ToList());
+  });
+
+  private void OpenCreate() => _form = new PlaceForm();
+
+  private void OpenEdit(string id)
+  {
+    if (!int.TryParse(id, out var placeId) || _places.FirstOrDefault(p => p.Id == placeId) is not { } p) return;
+    _form = new PlaceForm { Id = p.Id, Version = p.Version, Kind = p.Kind, ParentId = p.ParentId, Code = p.Code, NameAr = p.NameAr, NameEn = p.NameEn };
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is null) return;
+    var form = _form;
+    await RunAsync(async () =>
+    {
+      if (form.Id is int id)
+        await Api.RenameLocationAsync(id, new LocationRename { Version = form.Version, NameAr = form.NameAr.Trim(), NameEn = form.NameEn.Trim() });
+      else
+        await Api.CreateLocationAsync(new NewLocation { Kind = form.Kind, ParentId = form.Kind == 0 ? null : form.ParentId, Code = form.Code.Trim(), NameAr = form.NameAr.Trim(), NameEn = form.NameEn.Trim() });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      await Api.DeleteLocationAsync(id, version);
+      await MudTail.ToastAsync(L["Deleted."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+
+  private async Task SeedAsync() => await RunAsync(async () =>
+  {
+    var added = await Api.SeedEgyptLocationsAsync();
+    await MudTail.ToastAsync(L["{0} governorates added.", added], "success");
+  }, then: LoadAsync);
+}

@@ -21,7 +21,8 @@ public sealed record ListingFilter(
     decimal? MinPrice = null,
     decimal? MaxPrice = null,
     int? MinBedrooms = null,
-    string? Text = null);
+    string? Text = null,
+    int? LocationId = null);
 
 /// <summary>
 /// One page of the listings that match the filter, newest first (by id: SQLite cannot order by DateTimeOffset), untracked. <c>CountAsync</c> with
@@ -45,6 +46,7 @@ public sealed class ListingsPageSpec : Specification<Listing>
             var type = filter.PropertyType.Trim().ToLowerInvariant();
             q.Where(l => l.PropertyType.ToLower() == type);
         }
+        if (filter.LocationId is { } place) q.Where(l => l.LocationId == place);
         if (filter.MinPrice is { } min) q.Where(l => l.ListPrice >= min);
         if (filter.MaxPrice is { } max) q.Where(l => l.ListPrice <= max);
         if (filter.MinBedrooms is { } beds) q.Where(l => l.BedroomsTotal >= beds);

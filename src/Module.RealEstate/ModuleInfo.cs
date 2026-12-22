@@ -10,6 +10,7 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 // Its entry in the main menu, with an icon (a Lucide name the shell's sprite carries). The title is English; i18n/ar.json
 // translates it.
 [assembly: MenuLink("realestate", "RealEstate", "realestate", Icon = "notebook-pen", Order = 50)]
+[assembly: MenuLink("realestate-locations", "Locations", "realestate/locations", Icon = "map-pin", Order = 51)]
 
 // A pane in the Content Designer's studio, beside the open post's design (as Module.Search's "Related" and Module.Ai's
 // assistant): it reads the studio's session through IStudioHandles and acts on the design through it, without

@@ -56,12 +56,18 @@ public sealed class FakeApi : HttpMessageHandler
           ], "page": 1, "pageSize": 20, "total": 2 }
         """;
 
+    private const string Places = """
+        [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
+          { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
+        """;
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
         var answer = path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
             ? Json(Listings)
+            : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);
     }

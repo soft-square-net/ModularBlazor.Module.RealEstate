@@ -37,9 +37,10 @@ public sealed record ListingInput(
     decimal? Longitude,
     string? PublicRemarks,
     DateTimeOffset? ExpirationDate,
-    Guid? PostPublicId)
+    Guid? PostPublicId,
+    int? LocationId = null)
 {
     public ListingDetails ToDetails() =>
         new(Title, Purpose, PropertyType, PropertySubType, ListPrice, Currency, BedroomsTotal, BathroomsTotalInteger, LivingArea, YearBuilt,
-            Furnished, Country, StateOrProvince, City, UnparsedAddress, Latitude, Longitude, PublicRemarks, ExpirationDate, PostPublicId);
+            Furnished, Country, StateOrProvince, City, UnparsedAddress, Latitude, Longitude, PublicRemarks, ExpirationDate, PostPublicId, LocationId);
 }

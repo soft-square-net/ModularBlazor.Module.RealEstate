@@ -16,6 +16,6 @@ public sealed class List : IEndpoint
 
     private static async Task<Results<Ok<ListingPage>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct,
         int page = 1, int pageSize = 20, ListingStatus? status = null, ListingPurpose? purpose = null, string? city = null,
-        string? propertyType = null, decimal? minPrice = null, decimal? maxPrice = null, int? minBedrooms = null, string? text = null) =>
-        (await sender.Send(new ListListingsQuery(new ListingFilter(status, purpose, city, propertyType, minPrice, maxPrice, minBedrooms, text), page, pageSize), ct)).ToOkResult();
+        string? propertyType = null, decimal? minPrice = null, decimal? maxPrice = null, int? minBedrooms = null, string? text = null, int? locationId = null) =>
+        (await sender.Send(new ListListingsQuery(new ListingFilter(status, purpose, city, propertyType, minPrice, maxPrice, minBedrooms, text, locationId), page, pageSize), ct)).ToOkResult();
 }

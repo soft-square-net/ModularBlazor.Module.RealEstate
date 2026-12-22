@@ -6,11 +6,11 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings;
 public sealed record ListingDto(
     int Id, Guid ListingKey, ListingStatus Status, string Title, ListingPurpose Purpose, string PropertyType, string? PropertySubType,
     decimal? ListPrice, string Currency, int? BedroomsTotal, int? BathroomsTotalInteger, decimal? LivingArea,
-    string? Country, string? City, DateTimeOffset ModificationTimestamp, int Version)
+    string? Country, string? City, int? LocationId, DateTimeOffset ModificationTimestamp, int Version)
 {
     public static ListingDto From(Listing l) =>
         new(l.Id, l.ListingKey, l.Status, l.Title, l.Purpose, l.PropertyType, l.PropertySubType, l.ListPrice, l.Currency,
-            l.BedroomsTotal, l.BathroomsTotalInteger, l.LivingArea, l.Country, l.City, l.ModificationTimestamp, l.Version);
+            l.BedroomsTotal, l.BathroomsTotalInteger, l.LivingArea, l.Country, l.City, l.LocationId, l.ModificationTimestamp, l.Version);
 }
 
 /// <summary>One entry of the price history.</summary>
@@ -20,14 +20,14 @@ public sealed record PriceChangeDto(decimal? OldPrice, decimal NewPrice, string 
 public sealed record ListingDetailDto(
     int Id, Guid ListingKey, ListingStatus Status, string Title, ListingPurpose Purpose, string PropertyType, string? PropertySubType,
     decimal? ListPrice, decimal? OriginalListPrice, decimal? ClosePrice, string Currency, int? BedroomsTotal, int? BathroomsTotalInteger,
-    decimal? LivingArea, int? YearBuilt, bool? Furnished, string? Country, string? StateOrProvince, string? City, string? UnparsedAddress,
+    decimal? LivingArea, int? YearBuilt, bool? Furnished, string? Country, string? StateOrProvince, string? City, int? LocationId, string? UnparsedAddress,
     decimal? Latitude, decimal? Longitude, string? PublicRemarks, Guid? PostPublicId, string ListAgentKey, DateTimeOffset? OnMarketDate,
     DateTimeOffset? ExpirationDate, DateTimeOffset CreatedAt, DateTimeOffset ModificationTimestamp, int Version,
     IReadOnlyList<PriceChangeDto> PriceHistory, IReadOnlyList<ListingStatus> NextStatuses)
 {
     public static ListingDetailDto From(Listing l) =>
         new(l.Id, l.ListingKey, l.Status, l.Title, l.Purpose, l.PropertyType, l.PropertySubType, l.ListPrice, l.OriginalListPrice, l.ClosePrice,
-            l.Currency, l.BedroomsTotal, l.BathroomsTotalInteger, l.LivingArea, l.YearBuilt, l.Furnished, l.Country, l.StateOrProvince, l.City,
+            l.Currency, l.BedroomsTotal, l.BathroomsTotalInteger, l.LivingArea, l.YearBuilt, l.Furnished, l.Country, l.StateOrProvince, l.City, l.LocationId,
             l.UnparsedAddress, l.Latitude, l.Longitude, l.PublicRemarks, l.PostPublicId, l.ListAgentKey, l.OnMarketDate, l.ExpirationDate,
             l.CreatedAt, l.ModificationTimestamp, l.Version,
             [.. l.PriceHistory.OrderBy(c => c.ChangedAt).ThenBy(c => c.Id).Select(c => new PriceChangeDto(c.OldPrice, c.NewPrice, c.Currency, c.ChangedBy, c.ChangedAt))],
