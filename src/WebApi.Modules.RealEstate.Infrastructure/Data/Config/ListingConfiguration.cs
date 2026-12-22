@@ -31,6 +31,9 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         // Bounded, so every engine stores it as an ordinary string column (Oracle: NVARCHAR2(2000)).
         listing.Property(l => l.PublicRemarks).HasMaxLength(Listing.RemarksMaxLength);
         listing.Property(l => l.ListAgentKey).HasMaxLength(Listing.UserIdLength);
+        listing.Property(l => l.UnitPath).HasMaxLength(UnitPathRules.MaxLength);
+        listing.Ignore(l => l.Scopes);
+        listing.HasIndex(l => l.UnitId);
         listing.Property(l => l.Version).IsConcurrencyToken();
         listing.HasIndex(l => new { l.IsFeatured, l.Status });
         // The filters of a list: status first, then the usual narrowing columns.

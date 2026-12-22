@@ -13,7 +13,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.ChangeStat
 public sealed record ChangeListingStatusCommand(int Id, int Version, ListingStatus To, decimal? ClosePrice, bool MayPublish, DateTimeOffset? HoldUntil = null)
     : ICommand<Result<ListingDetailDto>>;
 
-public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IIntegrationEvents events, TimeProvider clock)
+public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
     : ICommandHandler<ChangeListingStatusCommand, Result<ListingDetailDto>>
 {
     public async ValueTask<Result<ListingDetailDto>> Handle(ChangeListingStatusCommand command, CancellationToken ct)
@@ -22,6 +22,9 @@ public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, II
             return Result<ListingDetailDto>.Forbidden("Publishing a listing needs the realestate.publish permission.");
         var listing = await listings.FirstOrDefaultAsync(new ListingByIdSpec(command.Id), ct);
         if (listing is null) return Result<ListingDetailDto>.NotFound(ListingResults.NotFoundMessage(command.Id));
+        var permission = ListingStatuses.IsPublishing(command.To) ? RealEstatePermissions.Publish : RealEstatePermissions.Write;
+        if (!await ListingAccess.MayAsync(access, permission, listing, ct))
+            return Result<ListingDetailDto>.Forbidden(ListingAccess.Refusal(permission));
         if (listing.Version != command.Version)
             return Result<ListingDetailDto>.Conflict(ListingResults.StaleMessage(command.Id, listing.Version, command.Version));
 

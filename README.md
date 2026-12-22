@@ -332,3 +332,23 @@ the others go on. The same run is `POST /api/realestate/listings/lifecycle/run` 
 - Status changes by the job publish the same `realestate.listing-status-changed.v1` event as a manual change.
 
 Not yet: agent-based rights (T5b) and the review workflow on Elsa (T5c).
+
+## Units and agent rights (phase T5b)
+
+A listing can belong to an Organization unit (an agency branch, a team): `PUT /listings/{id}/unit` with
+`{ version, unitId, unitPath }`, or both null to take it out. The path is the unit's path in the organization tree,
+`/{root}/.../{unit}` with 32-digit ids and ending with the unit's own id, in the same format Content stores. The listing then
+carries the grant scopes `unit:{id}` of the unit and every ancestor, so a grant on a branch covers its teams' listings.
+
+The endpoints still only ask that the caller holds the permission somewhere. Each use case then checks it for the listing:
+
+- a **tenant-wide grant** covers every listing, as before;
+- a grant on a **unit** covers the listings of that unit and the units below it;
+- whoever holds the permission at all may use it on **their own** listings (`ListAgentKey`), so an agent works on theirs without a unit grant.
+
+`realestate.read` decides what the staff list and a single listing show (a listing the caller may not read is "not found"), `realestate.write`
+edits, media and deletes, and `realestate.publish` publishes, promotes and files a listing in a unit. Giving a listing to a unit needs
+the publish right on that unit as well as on the listing.
+
+Not yet (T5b-2): a unit picker in the Blazor form (the API takes the unit today), and following Organization's `org.unit-moved.v1` event to
+rebase stored paths when a unit moves, as Content does. Until then a moved unit's listings keep the old path.

@@ -24,6 +24,8 @@ public sealed class EditListingHandler(IRepository<Listing> listings, IReadRepos
         if (access.UserId is not { Length: > 0 } me) return Result<ListingDetailDto>.Unauthorized("Sign in first.");
         var listing = await listings.FirstOrDefaultAsync(new ListingByIdSpec(command.Id), ct);
         if (listing is null) return Result<ListingDetailDto>.NotFound(ListingResults.NotFoundMessage(command.Id));
+        if (!await ListingAccess.MayAsync(access, RealEstatePermissions.Write, listing, ct))
+            return Result<ListingDetailDto>.Forbidden(ListingAccess.Refusal(RealEstatePermissions.Write));
         if (listing.Version != command.Version)
             return Result<ListingDetailDto>.Conflict(ListingResults.StaleMessage(command.Id, listing.Version, command.Version));
 
