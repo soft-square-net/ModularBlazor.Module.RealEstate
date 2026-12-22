@@ -32,6 +32,7 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         listing.Property(l => l.PublicRemarks).HasMaxLength(Listing.RemarksMaxLength);
         listing.Property(l => l.ListAgentKey).HasMaxLength(Listing.UserIdLength);
         listing.Property(l => l.Version).IsConcurrencyToken();
+        listing.HasIndex(l => new { l.IsFeatured, l.Status });
         // The filters of a list: status first, then the usual narrowing columns.
         listing.HasIndex(l => new { l.Status, l.Purpose, l.City });
         listing.HasIndex(l => l.ListPrice);

@@ -7,9 +7,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.ChangeStat
 /// <summary>
 /// Move a listing along its lifecycle. <paramref name="MayPublish"/> is true only from the publish endpoint, which
 /// needs <c>realestate.publish</c>: without it, a move that puts the listing on the public site (Active, Coming Soon)
-/// is refused. <paramref name="ClosePrice"/> is required to close.
+/// is refused. <paramref name="ClosePrice"/> is required to close. <paramref name="HoldUntil"/> (only for Hold, at most 90 days ahead)
+/// is when the lifecycle job puts the listing back on the market; without it the hold lasts until someone releases it.
 /// </summary>
-public sealed record ChangeListingStatusCommand(int Id, int Version, ListingStatus To, decimal? ClosePrice, bool MayPublish)
+public sealed record ChangeListingStatusCommand(int Id, int Version, ListingStatus To, decimal? ClosePrice, bool MayPublish, DateTimeOffset? HoldUntil = null)
     : ICommand<Result<ListingDetailDto>>;
 
 public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IIntegrationEvents events, TimeProvider clock)
@@ -25,7 +26,7 @@ public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, II
             return Result<ListingDetailDto>.Conflict(ListingResults.StaleMessage(command.Id, listing.Version, command.Version));
 
         var from = listing.Status;
-        listing.ChangeStatus(command.To, command.ClosePrice, clock.GetUtcNow());
+        listing.ChangeStatus(command.To, command.ClosePrice, clock.GetUtcNow(), command.HoldUntil);
         events.Publish(RealEstateEvents.ListingStatusChanged, new ListingStatusChanged(listing.Id, listing.Version, from.ToString(), listing.Status.ToString()),
             RealEstateEvents.ListingSubject(listing.Id));
         await listings.UpdateAsync(listing, ct);

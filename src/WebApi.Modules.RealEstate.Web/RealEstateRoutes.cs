@@ -25,6 +25,7 @@ public sealed class RealEstateRoutes : ICarterModule
         Listings.SetMedia.Map(listings);
         Listings.ChangeStatus.Map(listings);
         Listings.Publish.Map(listings);
+        Listings.Promotion.Map(listings);
         Listings.Delete.Map(listings);
 
         var leads = app.MapGroup("/leads").WithTags("Leads").AddEndpointFilter<RealEstateProblemsFilter>();

@@ -66,6 +66,21 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     public string ListAgentKey { get; private set; } = "";
     public DateTimeOffset? OnMarketDate { get; private set; }
     public DateTimeOffset? ExpirationDate { get; private set; }
+    /// <summary>
+    /// While the listing is on <see cref="ListingStatus.Hold"/> (reserved for a buyer or tenant): when the hold ends and the listing is
+    /// Active again, by itself. Null: held until someone releases it.
+    /// </summary>
+    public DateTimeOffset? HoldUntil { get; private set; }
+
+    /// <summary>Shown first in the public search while true; only while the listing is on the market, and until <see cref="FeaturedUntil"/>.</summary>
+    public bool IsFeatured { get; private set; }
+    public DateTimeOffset? FeaturedUntil { get; private set; }
+    /// <summary>The promotion was paid for: the public page says "Sponsored" instead of "Featured".</summary>
+    public bool IsSponsored { get; private set; }
+
+    public const int MaxHoldDays = 90;
+    public const int MaxFeaturedDays = 365;
+
     public DateTimeOffset CreatedAt { get; private set; }
     /// <summary>RESO <c>ModificationTimestamp</c>.</summary>
     public DateTimeOffset ModificationTimestamp { get; private set; }
@@ -115,11 +130,18 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// Moves the listing to <paramref name="to"/> if the lifecycle allows it. Going public needs a complete listing;
     /// closing needs the price it closed at.
     /// </summary>
-    public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now)
+    public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now, DateTimeOffset? holdUntil = null)
     {
         if (!ListingStatuses.Next(Status).Contains(to))
             throw new DomainException($"A {Status} listing cannot become {to}.");
-        if (ListingStatuses.IsPublishing(to)) RequireComplete();
+        if (ListingStatuses.IsPublishing(to))
+        {
+            RequireComplete();
+            if (ExpirationDate is { } expires && expires <= now) throw new DomainException("The expiration date has passed; change it before putting the listing back on the market.");
+        }
+        if (holdUntil is not null && to != ListingStatus.Hold) throw new DomainException("Only a hold has an end date.");
+        if (holdUntil is { } until && (until <= now || until > now.AddDays(MaxHoldDays)))
+            throw new DomainException($"A hold ends within {MaxHoldDays} days from now.");
         if (to == ListingStatus.Closed)
         {
             if (closePrice is not > 0) throw new DomainException("Closing a listing needs the price it closed at.");
@@ -127,7 +149,61 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         }
         if (to == ListingStatus.Active) OnMarketDate ??= now;
         Status = to;
+        HoldUntil = to == ListingStatus.Hold ? holdUntil : null;
+        if (!ListingStatuses.IsPublishing(to) && to != ListingStatus.Hold) ClearFeature(); // only what is on the market is promoted
         Touch(now);
+    }
+
+    /// <summary>
+    /// Promotes the listing until <paramref name="until"/> (at most <see cref="MaxFeaturedDays"/> from now); it must be on the market.
+    /// <paramref name="sponsored"/> marks a paid promotion, which the public page labels as such.
+    /// </summary>
+    public void Feature(DateTimeOffset until, bool sponsored, DateTimeOffset now)
+    {
+        if (!ListingStatuses.IsPublishing(Status)) throw new DomainException("Only a listing on the market can be featured.");
+        if (until <= now || until > now.AddDays(MaxFeaturedDays)) throw new DomainException($"A promotion ends within {MaxFeaturedDays} days from now.");
+        IsFeatured = true;
+        FeaturedUntil = until;
+        IsSponsored = sponsored;
+        Touch(now);
+    }
+
+    public void Unfeature(DateTimeOffset now)
+    {
+        if (!IsFeatured) return;
+        ClearFeature();
+        Touch(now);
+    }
+
+    /// <summary>
+    /// What time does to the listing, for the lifecycle job: a hold that ended makes it Active again, an Active one past its
+    /// <see cref="ExpirationDate"/> becomes Expired, and a promotion that ended is switched off. Nothing due: nothing changes.
+    /// </summary>
+    public LifecycleChange Sweep(DateTimeOffset now)
+    {
+        var released = Status == ListingStatus.Hold && HoldUntil is { } hold && hold <= now;
+        if (released)
+        {
+            Status = ListingStatus.Active;
+            HoldUntil = null;
+        }
+        var expired = Status == ListingStatus.Active && ExpirationDate is { } expires && expires <= now;
+        if (expired)
+        {
+            Status = ListingStatus.Expired;
+            ClearFeature();
+        }
+        var unfeatured = IsFeatured && FeaturedUntil is { } until && until <= now;
+        if (unfeatured) ClearFeature();
+        if (released || expired || unfeatured) Touch(now);
+        return new LifecycleChange(released, expired, unfeatured);
+    }
+
+    private void ClearFeature()
+    {
+        IsFeatured = false;
+        FeaturedUntil = null;
+        IsSponsored = false;
     }
 
     /// <summary>
@@ -245,4 +321,10 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
 
     [GeneratedRegex("^[A-Z]{3}$")] private static partial Regex CurrencyCode();
     [GeneratedRegex("^[A-Z]{2}$")] private static partial Regex CountryCode();
+}
+
+/// <summary>What <see cref="Listing.Sweep"/> did: a hold released, a listing expired, a promotion ended.</summary>
+public readonly record struct LifecycleChange(bool Released, bool Expired, bool Unfeatured)
+{
+    public bool Any => Released || Expired || Unfeatured;
 }

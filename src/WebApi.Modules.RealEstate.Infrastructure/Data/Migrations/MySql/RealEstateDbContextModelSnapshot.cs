@@ -200,7 +200,19 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.Property<DateTime?>("ExpirationDate")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("FeaturedUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<bool?>("Furnished")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("HoldUntil")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsSponsored")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<decimal?>("Latitude")
@@ -301,6 +313,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("LocationId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("IsFeatured", "Status");
 
                     b.HasIndex("Status", "Purpose", "City");
 

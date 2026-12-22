@@ -71,15 +71,22 @@ public static class PublicHtml
             if (l.Media.Where(m => m.Kind == MediaKind.Photo).OrderBy(m => m.SortOrder).FirstOrDefault() is { } cover)
                 html.Append("<a href=\"").Append(E($"{folder}/{l.Id}")).Append("\" tabindex=\"-1\"><img class=\"re-cover\" loading=\"lazy\" width=\"320\" height=\"200\" src=\"")
                     .Append(E(cover.Url)).Append("\" alt=\"").Append(E(cover.Caption ?? l.Title)).Append("\"></a>");
+            html.Append(Badge(lang, l));
             html.Append("<h2><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></h2><p class=\"meta\">")
                 .Append(E(Describe(lang, l))).Append("</p></li>");
         }
         return html.Append("</ul>").ToString();
     }
 
+    /// <summary>"Sponsored" (a paid promotion) or "Featured" while the listing is promoted; empty otherwise. A paid promotion is always labelled.</summary>
+    public static string Badge(string lang, Listing l) =>
+        !l.IsFeatured ? "" : l.IsSponsored
+            ? "<p class=\"re-badge re-sponsored\">" + E(Text(lang, "إعلان ممول", "Sponsored")) + "</p>"
+            : "<p class=\"re-badge\">" + E(Text(lang, "مميز", "Featured")) + "</p>";
+
     public static string Detail(string lang, string folder, Listing l, string? leadForm = null)
     {
-        var html = new StringBuilder("<article class=\"re-detail\"><p class=\"re-price\"><strong>").Append(E(Price(lang, l))).Append("</strong> <span class=\"meta\">")
+        var html = new StringBuilder("<article class=\"re-detail\">").Append(Badge(lang, l)).Append("<p class=\"re-price\"><strong>").Append(E(Price(lang, l))).Append("</strong> <span class=\"meta\">")
             .Append(E(PurposeName(lang, l.Purpose))).Append("</span></p><dl class=\"re-facts\">");
         void Fact(string label, string? value)
         {
