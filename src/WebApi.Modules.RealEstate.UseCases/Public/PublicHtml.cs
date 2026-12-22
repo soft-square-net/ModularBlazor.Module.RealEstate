@@ -64,6 +64,13 @@ public static class PublicHtml
             .Append("<button type=\"submit\">").Append(E(Text(lang, "ابحث", "Search"))).Append("</button></form>");
         html.Append("<p class=\"re-count meta\">").Append(E(Text(lang, $"{Number(lang, total)} نتيجة", $"{total} results"))).Append("</p>");
         if (items.Count == 0) return html.Append("<p class=\"re-empty\">").Append(E(Text(lang, "لا توجد عقارات مطابقة.", "No matching properties."))).Append("</p>").ToString();
+        return html.Append(Cards(lang, folder, items)).ToString();
+    }
+
+    /// <summary>The result cards (cover, badge, title, one line), shared by the search page and the widgets.</summary>
+    public static string Cards(string lang, string folder, IReadOnlyList<Listing> items)
+    {
+        var html = new StringBuilder();
         html.Append("<ul class=\"re-list\">");
         foreach (var l in items)
         {

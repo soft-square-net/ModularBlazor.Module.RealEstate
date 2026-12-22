@@ -103,6 +103,40 @@ public sealed class ListingsPageSpec : Specification<Listing>
     }
 }
 
+/// <summary>
+/// A page of the listings on the market in a steady order (by id, oldest first), so a reader that pages through them (the sitemap,
+/// the search index) never skips or repeats one while promotions change. Untracked.
+/// </summary>
+public sealed class PublicFeedSpec : Specification<Listing>
+{
+    public PublicFeedSpec(int page, int pageSize) =>
+        Query.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon)
+            .OrderBy(l => l.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking();
+}
+
+/// <summary>The few listings a widget shows: on the market, optionally only promoted ones, narrowed by purpose, city and type, newest first, with their photos.</summary>
+public sealed class PublicWidgetSpec : Specification<Listing>
+{
+    public PublicWidgetSpec(bool featuredOnly, ListingPurpose? purpose, string? city, string? propertyType, int limit)
+    {
+        var q = Query;
+        q.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
+        if (featuredOnly) q.Where(l => l.IsFeatured);
+        if (purpose is { } p) q.Where(l => l.Purpose == p);
+        if (!string.IsNullOrWhiteSpace(city))
+        {
+            var c = city.Trim().ToLowerInvariant();
+            q.Where(l => l.City != null && l.City.ToLower() == c);
+        }
+        if (!string.IsNullOrWhiteSpace(propertyType))
+        {
+            var t = propertyType.Trim().ToLowerInvariant();
+            q.Where(l => l.PropertyType.ToLower() == t);
+        }
+        q.Include(l => l.Media).OrderByDescending(l => l.Id).Take(limit).AsNoTracking();
+    }
+}
+
 /// <summary>The listings in the unit at <paramref name="path"/> or below it, tracked (to rebase their paths when it moves).</summary>
 public sealed class ListingsInUnitTreeSpec : Specification<Listing>
 {

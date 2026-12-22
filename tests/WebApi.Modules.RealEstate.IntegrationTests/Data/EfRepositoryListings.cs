@@ -274,4 +274,43 @@ public sealed class EfRepositoryListings : IDisposable
         search.Value.Html.ShouldContain("class=\"re-cover\"");
         search.Value.Html.ShouldContain("https://cdn.example/new.jpg");
     }
+
+    [Fact]
+    public async Task TheFeedAndTheWidgetsShowOnlyWhatIsOnTheMarketForTheirTenant()
+    {
+        var first = await AddAsync(Details(title: "الأول", remarks: "وصف عام"), status: ListingStatus.Active);
+        var second = await AddAsync(Details(title: "Second", city: "Giza", purpose: ListingPurpose.ForRent), status: ListingStatus.ComingSoon);
+        var draft = await AddAsync(Details(title: "Draft"));
+        await AddAsync(Details(title: "Other tenant"), tenant: "globex", status: ListingStatus.Active);
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(first.Id), Ct))!;
+            listing.Feature(Now.AddDays(5), sponsored: false, Now);
+            await repo.UpdateAsync(listing, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var repo2 = new EfRepository<Listing>(read);
+        var feed = await new UseCases.Public.GetPublicFeedHandler(repo2).Handle(new(1, 1, "en"), Ct);
+        feed.Value.Total.ShouldBe(2);
+        feed.Value.Items.Select(e => e.Id).ShouldBe([first.Id]); // oldest first, one a page
+        feed.Value.Items[0].Text.ShouldBe("وصف عام");
+        var next = await new UseCases.Public.GetPublicFeedHandler(repo2).Handle(new(2, 1, "en"), Ct);
+        next.Value.Items.Select(e => e.Id).ShouldBe([second.Id]);
+
+        var entry = new UseCases.Public.GetPublicEntryHandler(repo2);
+        (await entry.Handle(new(second.Id, "en"), Ct)).IsSuccess.ShouldBeTrue();
+        (await entry.Handle(new(draft.Id, "en"), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+
+        var widget = new UseCases.Public.GetPublicWidgetHandler(repo2);
+        var featured = await widget.Handle(new("featured", "ar", "/ar/properties", 4, null, null, null), Ct);
+        featured.Value.Html.ShouldContain($"/ar/properties/{first.Id}");
+        featured.Value.Html.ShouldNotContain($"/ar/properties/{second.Id}");
+        var rent = await widget.Handle(new("latest", "en", "/en/properties", 4, "rent", "giza", null), Ct);
+        rent.Value.Html.ShouldContain($"/en/properties/{second.Id}");
+        rent.Value.Html.ShouldNotContain($"/en/properties/{first.Id}");
+        (await widget.Handle(new("latest", "en", null, 4, null, "Nowhere", null), Ct)).Value.Html.ShouldBe("");
+        (await widget.Handle(new("script", "en", null, 4, null, null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+    }
 }
