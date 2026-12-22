@@ -1,0 +1,414 @@
+@page "/realestate"
+@inherits RealEstatePageBase
+
+@*
+  The module's first page: the tenant's listings a page at a time (GET /api/realestate/listings) with the filters of
+  the API (status, purpose, city, text), and a form to write a draft, edit it and move it along its lifecycle (status
+  buttons come from the listing's own NextStatuses; Active and Coming Soon go through publish, which needs
+  realestate.publish). A row opens the listing in the form, with its price history.
+
+  In English and Arabic: every text goes through L, the layout uses logical properties only, and what users type is
+  dir="auto". Numbers typed in Arabic digits are read as numbers (the filter text is normalised on the server too).
+*@
+
+<PageHeader Title="@L["Listings"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <div>
+      <p class="mud-typography mud-typography-body1 mn-muted">
+        @L["Listings of your organisation. Reading needs realestate.read, writing realestate.write, publishing realestate.publish."]
+      </p>
+    </div>
+    <form class="mn-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-search">@L["Search"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="mn-search" type="search" class="mud-input-slot" dir="auto" @bind="_search" placeholder="@L["at least 2 characters"]" />
+        </div>
+      </div>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-filter-status">@L["Status"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-filter-status" class="mud-input-slot" @bind="_filterStatus">
+            <option value="">@L["Any"]</option>
+            @foreach (var status in Statuses)
+            {
+              <option value="@status.Key">@StatusText(status.Key)</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-filter-purpose">@L["Purpose"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-filter-purpose" class="mud-input-slot" @bind="_filterPurpose">
+            <option value="">@L["Any"]</option>
+            <option value="0">@L["For sale"]</option>
+            <option value="1">@L["For rent"]</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+      @if (_filtered)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ClearSearchAsync" disabled="@Busy">@L["Clear"]</button>
+      }
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="OpenCreate" disabled="@Busy">@L["New listing"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-2 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@(_form.Id is null ? L["New listing"] : L["Listing #{0}", _form.Id])</h2>
+      @if (_form.Id is not null)
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["Status"]: <strong>@StatusText(_form.Status)</strong></p>
+      }
+      <form class="mn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="mn-title">@L["Title"]</label>
+          <div class="mud-input-wrapper">
+            <input id="mn-title" class="mud-input-slot" dir="auto" @bind="_form.Title" required maxlength="200" />
+          </div>
+        </div>
+        <div class="mn-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-purpose">@L["Purpose"]</label>
+            <div class="mud-input-wrapper">
+              <select id="mn-purpose" class="mud-input-slot" @bind="_form.Purpose">
+                <option value="0">@L["For sale"]</option>
+                <option value="1">@L["For rent"]</option>
+              </select>
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-type">@L["Property type"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-type" class="mud-input-slot" dir="auto" @bind="_form.PropertyType" required maxlength="64" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-subtype">@L["Subtype"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-subtype" class="mud-input-slot" dir="auto" @bind="_form.PropertySubType" maxlength="64" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-price">@L["Price"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-price" class="mud-input-slot" dir="ltr" inputmode="decimal" @bind="_form.ListPrice" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-currency">@L["Currency"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-currency" class="mud-input-slot" dir="ltr" @bind="_form.Currency" required maxlength="3" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-area">@L["Area (m²)"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-area" class="mud-input-slot" dir="ltr" inputmode="decimal" @bind="_form.LivingArea" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-beds">@L["Bedrooms"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-beds" class="mud-input-slot" dir="ltr" type="number" min="0" @bind="_form.BedroomsTotal" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-baths">@L["Bathrooms"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-baths" class="mud-input-slot" dir="ltr" type="number" min="0" @bind="_form.BathroomsTotalInteger" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-country">@L["Country (ISO code)"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-country" class="mud-input-slot" dir="ltr" @bind="_form.Country" maxlength="2" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-state">@L["Governorate"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-state" class="mud-input-slot" dir="auto" @bind="_form.StateOrProvince" maxlength="100" />
+            </div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-city">@L["City"]</label>
+            <div class="mud-input-wrapper">
+              <input id="mn-city" class="mud-input-slot" dir="auto" @bind="_form.City" maxlength="100" />
+            </div>
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="mn-address">@L["Address"]</label>
+          <div class="mud-input-wrapper">
+            <input id="mn-address" class="mud-input-slot" dir="auto" @bind="_form.UnparsedAddress" maxlength="300" />
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="mn-remarks">@L["Description"]</label>
+          <div class="mud-input-wrapper">
+            <textarea id="mn-remarks" class="mud-input-slot mn-body" dir="auto" rows="5" maxlength="2000" @bind="_form.PublicRemarks"></textarea>
+          </div>
+          @if (_form.Id is not null)
+          {
+            <div class="mud-input-helper-text">@L["Version {0}. Saving or deleting fails if someone changed it meanwhile.", _form.Version]</div>
+          }
+        </div>
+        <div class="mn-row-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">
+            @(_form.Id is null ? L["Add"] : L["Save"])
+          </button>
+          @if (_form.Id is not null)
+          {
+            @foreach (var next in _form.NextStatuses)
+            {
+              var to = next;
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(to)" disabled="@Busy">@L["Move to {0}", StatusText(to)]</button>
+            }
+            @if (_form.Status == 0)
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+            }
+          }
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+      @if (_form.History.Count > 0)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Price history"]</h3>
+        <ul class="mn-history">
+          @foreach (var change in _form.History)
+          {
+            <li dir="ltr">@When(change.ChangedAt): @(change.OldPrice is null ? "" : $"{change.OldPrice:N0} → ")@($"{change.NewPrice:N0}") @change.Currency</li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 mn-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenEditAsync" EmptyText="@L["No listings here."]" />
+    <div class="mn-pager">
+      <span class="mud-typography mud-typography-body2 mn-muted">@PagerText</span>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page - 1)" disabled="@(Busy || _page <= 1)">@L["Previous"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">@L["Next"]</button>
+    </div>
+  </section>
+</div>
+
+@code {
+  private const int PageSize = 20;
+
+  // The lifecycle values of the API (ListingStatus), with the texts the page shows.
+  private static readonly IReadOnlyList<KeyValuePair<int, string>> Statuses =
+  [
+    new(0, "Draft"), new(1, "In review"), new(2, "Coming soon"), new(3, "Active"), new(4, "Under contract"),
+    new(5, "Pending"), new(6, "On hold"), new(7, "Closed"), new(8, "Expired"), new(9, "Withdrawn"), new(10, "Canceled"),
+  ];
+
+  private string StatusText(int status) => L[Statuses.FirstOrDefault(s => s.Key == status).Value ?? "Draft"];
+
+  private sealed class ListingForm
+  {
+    public int? Id { get; init; }
+    public int Version { get; init; }
+    public int Status { get; init; }
+    public IReadOnlyList<int> NextStatuses { get; init; } = [];
+    public IReadOnlyList<PriceChangeDto> History { get; init; } = [];
+    public string Title { get; set; } = "";
+    public int Purpose { get; set; }
+    public string PropertyType { get; set; } = "Residential";
+    public string? PropertySubType { get; set; }
+    public decimal? ListPrice { get; set; }
+    public string Currency { get; set; } = "EGP";
+    public int? BedroomsTotal { get; set; }
+    public int? BathroomsTotalInteger { get; set; }
+    public decimal? LivingArea { get; set; }
+    public string? Country { get; set; } = "EG";
+    public string? StateOrProvince { get; set; }
+    public string? City { get; set; }
+    public string? UnparsedAddress { get; set; }
+    public string? PublicRemarks { get; set; }
+    // What the form does not edit yet, kept so a save does not lose it.
+    public int? YearBuilt { get; init; }
+    public bool? Furnished { get; init; }
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public DateTimeOffset? ExpirationDate { get; init; }
+    public Guid? PostPublicId { get; init; }
+  }
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "id", title = "#", type = "number", width = "80px" },
+    new { key = "title", title = L["Title"].Value },
+    new { key = "status", title = L["Status"].Value, width = "140px" },
+    new { key = "price", title = L["Price"].Value, width = "160px" },
+    new { key = "city", title = L["City"].Value, width = "140px" },
+    new { key = "updated", title = L["Updated"].Value, width = "170px" },
+  ];
+
+  private MudTailDataTable? _table;
+  private int _page = 1;
+  private int _total;
+  private string _search = "";
+  private string _filterStatus = "";
+  private string _filterPurpose = "";
+  private bool _filtered; // the table shows a narrowed list
+  private string? _text; // the applied text filter
+  private int? _status;
+  private int? _purpose;
+  private ListingForm? _form;
+
+  private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
+
+  private string PagerText => _total == 0 ? "" : L["Page {0} of {1} ({2} listings)", _page, LastPage, _total];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var result = await Api.ListListingsAsync(_page, PageSize, _status, _purpose, text: _text);
+      _total = result.Total;
+      if (_table is not null) await _table.SetDataAsync(result.Items.Select(ToRow).ToList());
+    });
+  }
+
+  private object ToRow(ListingDto l) => new
+  {
+    id = l.Id.ToString(),
+    title = l.Title,
+    status = StatusText(l.Status),
+    price = l.ListPrice is { } p ? $"{p:N0} {l.Currency}" : "",
+    city = l.City ?? "",
+    updated = When(l.ModificationTimestamp),
+  };
+
+  private async Task GoToAsync(int page)
+  {
+    _page = Math.Clamp(page, 1, LastPage);
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    var text = _search.Trim();
+    if (text.Length is > 0 and < 2)
+    {
+      await MudTail.ToastAsync(L["Type at least 2 characters to search."], "warning");
+      return;
+    }
+    _text = text.Length == 0 ? null : text;
+    _status = int.TryParse(_filterStatus, out var s) ? s : null;
+    _purpose = int.TryParse(_filterPurpose, out var p) ? p : null;
+    _filtered = _text is not null || _status is not null || _purpose is not null;
+    _page = 1;
+    await LoadAsync();
+  }
+
+  private async Task ClearSearchAsync()
+  {
+    _search = "";
+    _filterStatus = _filterPurpose = "";
+    _text = null;
+    _status = _purpose = null;
+    _filtered = false;
+    _page = 1;
+    await LoadAsync();
+  }
+
+  private void OpenCreate() => _form = new ListingForm();
+
+  private async Task OpenEditAsync(string id)
+  {
+    if (!int.TryParse(id, out var listingId)) return;
+    await RunAsync(async () => _form = ToForm(await Api.GetListingAsync(listingId)));
+  }
+
+  private static ListingForm ToForm(ListingDetailDto d) => new()
+  {
+    Id = d.Id, Version = d.Version, Status = d.Status, NextStatuses = [.. d.NextStatuses], History = [.. d.PriceHistory],
+    Title = d.Title, Purpose = d.Purpose, PropertyType = d.PropertyType, PropertySubType = d.PropertySubType,
+    ListPrice = d.ListPrice is { } p ? (decimal)p : null, Currency = d.Currency, BedroomsTotal = d.BedroomsTotal,
+    BathroomsTotalInteger = d.BathroomsTotalInteger, LivingArea = d.LivingArea is { } a ? (decimal)a : null,
+    Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, UnparsedAddress = d.UnparsedAddress,
+    PublicRemarks = d.PublicRemarks, YearBuilt = d.YearBuilt, Furnished = d.Furnished, Latitude = d.Latitude,
+    Longitude = d.Longitude, ExpirationDate = d.ExpirationDate, PostPublicId = d.PostPublicId,
+  };
+
+  private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+  private static ListingInput ToInput(ListingForm f) => new()
+  {
+    Title = f.Title.Trim(), Purpose = f.Purpose, PropertyType = f.PropertyType.Trim(), PropertySubType = Blank(f.PropertySubType),
+    ListPrice = f.ListPrice is { } p ? (double)p : null, Currency = f.Currency.Trim(), BedroomsTotal = f.BedroomsTotal,
+    BathroomsTotalInteger = f.BathroomsTotalInteger, LivingArea = f.LivingArea is { } a ? (double)a : null,
+    YearBuilt = f.YearBuilt, Furnished = f.Furnished, Country = Blank(f.Country), StateOrProvince = Blank(f.StateOrProvince),
+    City = Blank(f.City), UnparsedAddress = Blank(f.UnparsedAddress), Latitude = f.Latitude, Longitude = f.Longitude,
+    PublicRemarks = Blank(f.PublicRemarks), ExpirationDate = f.ExpirationDate, PostPublicId = f.PostPublicId,
+  };
+
+  private async Task SaveAsync()
+  {
+    if (_form is null) return;
+    var form = _form;
+    await RunAsync(async () =>
+    {
+      if (form.Id is int id)
+      {
+        await Api.EditListingAsync(id, new ListingEdit { Version = form.Version, Details = ToInput(form) });
+        await MudTail.ToastAsync(L["Listing #{0} saved.", id], "success");
+      }
+      else
+      {
+        var created = await Api.CreateListingAsync(ToInput(form));
+        await MudTail.ToastAsync(L["Listing #{0} added.", created.Id], "success");
+      }
+      _form = null;
+    }, then: LoadAsync);
+  }
+
+  private async Task MoveAsync(int to)
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    var publishing = to is 2 or 3; // Coming soon, Active: the public site
+    double? closePrice = to == 7 ? (double?)_form.ListPrice : null; // closing at the asking price unless edited first
+    await RunAsync(async () =>
+    {
+      var moved = publishing
+        ? await Api.PublishListingAsync(id, new PublishRequest { Version = version, ComingSoon = to == 2 })
+        : await Api.ChangeListingStatusAsync(id, new StatusChange { Version = version, To = to, ClosePrice = closePrice });
+      await MudTail.ToastAsync(L["Listing #{0} is now {1}.", id, StatusText(moved.Status)], "success");
+      _form = ToForm(moved);
+    }, then: LoadAsync);
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      await Api.DeleteListingAsync(id, version);
+      await MudTail.ToastAsync(L["Listing #{0} deleted.", id], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+}

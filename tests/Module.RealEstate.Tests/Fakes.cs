@@ -40,15 +40,19 @@ public abstract class RealEstateTestContext : BunitContext
     }
 }
 
-/// <summary>The module's API: two notes, answered from memory; every call is recorded.</summary>
+/// <summary>The module's API: two listings, answered from memory; every call is recorded.</summary>
 public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
-    private const string Notes = """
+    private const string Listings = """
         { "items": [
-            { "id": 2, "title": "اجتماع التحرير", "body": "الساعة العاشرة", "createdBy": "u1", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z", "version": 0 },
-            { "id": 1, "title": "Welcome", "body": "The first note.", "createdBy": "u1", "createdAt": "2026-11-30T09:00:00Z", "updatedAt": "2026-11-30T09:00:00Z", "version": 3 }
+            { "id": 2, "listingKey": "6f1c0f5e-3f43-4a37-9a35-2d8d1c6c9b01", "status": 3, "title": "شقة للبيع في التجمع", "purpose": 0, "propertyType": "Residential", "propertySubType": "Apartment",
+              "listPrice": 2500000, "currency": "EGP", "bedroomsTotal": 3, "bathroomsTotalInteger": 2, "livingArea": 180, "country": "EG", "city": "القاهرة",
+              "modificationTimestamp": "2026-12-01T09:00:00Z", "version": 2 },
+            { "id": 1, "listingKey": "0d6e3a52-8f4c-4b0e-bc5b-0c1f5d7a4a02", "status": 0, "title": "Villa in Sheikh Zayed", "purpose": 1, "propertyType": "Residential", "propertySubType": "Villa",
+              "listPrice": 45000, "currency": "EGP", "bedroomsTotal": 5, "bathroomsTotalInteger": 4, "livingArea": 420, "country": "EG", "city": "Giza",
+              "modificationTimestamp": "2026-11-30T09:00:00Z", "version": 0 }
           ], "page": 1, "pageSize": 20, "total": 2 }
         """;
 
@@ -56,8 +60,8 @@ public sealed class FakeApi : HttpMessageHandler
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
-        var answer = path.StartsWith("/api/realestate/notes?", StringComparison.Ordinal) || path.StartsWith("/api/realestate/notes/search?", StringComparison.Ordinal)
-            ? Json(Notes)
+        var answer = path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
+            ? Json(Listings)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);
     }

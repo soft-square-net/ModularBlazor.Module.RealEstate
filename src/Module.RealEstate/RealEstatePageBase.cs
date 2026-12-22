@@ -67,7 +67,7 @@ public abstract class RealEstatePageBase : ComponentBase
     protected string Describe(Exception ex) => ex switch
     {
         RealEstateApiException { StatusCode: 400 } api when Mentions(api, "tenant") =>
-            L["400: no tenant. Notes belong to a tenant: sign in to one (your organisation) to use them."],
+            L["400: no tenant. Listings belong to a tenant: sign in to one (your organisation) to use them."],
         RealEstateApiException { StatusCode: 401 } => L["401: the gateway did not accept the access token. Sign in again."],
         RealEstateApiException { StatusCode: 403 } api =>
             $"403: {ProblemDetail(api) ?? L["your account lacks the permission for this (realestate.* in this tenant)."]}",

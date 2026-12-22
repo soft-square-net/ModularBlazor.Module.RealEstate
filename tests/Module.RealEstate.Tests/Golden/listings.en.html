@@ -1,0 +1,44 @@
+<div class="mud-container mn-page"><header class="mn-header"><div><p class="mud-typography mud-typography-body1 mn-muted">Listings of your organisation. Reading needs realestate.read, writing realestate.write, publishing realestate.publish.</p></div>
+    <form class="mn-actions"><div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-search">Search</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="mn-search" type="search" class="mud-input-slot" dir="auto" placeholder="at least 2 characters" value="" /></div></div>
+      <div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-filter-status">Status</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><select id="mn-filter-status" class="mud-input-slot" value=""><option value>Any</option><option value="0">Draft</option><option value="1">In review</option><option value="2">Coming soon</option><option value="3">Active</option><option value="4">Under contract</option><option value="5">Pending</option><option value="6">On hold</option><option value="7">Closed</option><option value="8">Expired</option><option value="9">Withdrawn</option><option value="10">Canceled</option></select></div></div>
+      <div class="mud-input-control mn-inline"><label class="mud-input-label" for="mn-filter-purpose">Purpose</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><select id="mn-filter-purpose" class="mud-input-slot" value=""><option value>Any</option>
+            <option value="0">For sale</option>
+            <option value="1">For rent</option></select></div></div>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium">Search</button><button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium">New listing</button></form></header><section class="mud-paper mud-elevation-2 mn-card"><h2 class="mud-typography mud-typography-h6">New listing</h2><form class="mn-form"><div class="mud-input-control"><label class="mud-input-label" for="mn-title">Title</label>
+          <div class="mud-input-wrapper"><input id="mn-title" class="mud-input-slot" dir="auto" required maxlength="200" value="" /></div></div>
+        <div class="mn-grid"><div class="mud-input-control"><label class="mud-input-label" for="mn-purpose">Purpose</label>
+            <div class="mud-input-wrapper"><select id="mn-purpose" class="mud-input-slot" value="0"><option value="0" selected>For sale</option>
+                <option value="1">For rent</option></select></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-type">Property type</label>
+            <div class="mud-input-wrapper"><input id="mn-type" class="mud-input-slot" dir="auto" required maxlength="64" value="Residential" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-subtype">Subtype</label>
+            <div class="mud-input-wrapper"><input id="mn-subtype" class="mud-input-slot" dir="auto" maxlength="64" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-price">Price</label>
+            <div class="mud-input-wrapper"><input id="mn-price" class="mud-input-slot" dir="ltr" inputmode="decimal" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-currency">Currency</label>
+            <div class="mud-input-wrapper"><input id="mn-currency" class="mud-input-slot" dir="ltr" required maxlength="3" value="EGP" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-area">Area (m²)</label>
+            <div class="mud-input-wrapper"><input id="mn-area" class="mud-input-slot" dir="ltr" inputmode="decimal" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-beds">Bedrooms</label>
+            <div class="mud-input-wrapper"><input id="mn-beds" class="mud-input-slot" dir="ltr" type="number" min="0" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-baths">Bathrooms</label>
+            <div class="mud-input-wrapper"><input id="mn-baths" class="mud-input-slot" dir="ltr" type="number" min="0" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-country">Country (ISO code)</label>
+            <div class="mud-input-wrapper"><input id="mn-country" class="mud-input-slot" dir="ltr" maxlength="2" value="EG" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-state">Governorate</label>
+            <div class="mud-input-wrapper"><input id="mn-state" class="mud-input-slot" dir="auto" maxlength="100" /></div></div>
+          <div class="mud-input-control"><label class="mud-input-label" for="mn-city">City</label>
+            <div class="mud-input-wrapper"><input id="mn-city" class="mud-input-slot" dir="auto" maxlength="100" /></div></div></div>
+        <div class="mud-input-control"><label class="mud-input-label" for="mn-address">Address</label>
+          <div class="mud-input-wrapper"><input id="mn-address" class="mud-input-slot" dir="auto" maxlength="300" /></div></div>
+        <div class="mud-input-control"><label class="mud-input-label" for="mn-remarks">Description</label>
+          <div class="mud-input-wrapper"><textarea id="mn-remarks" class="mud-input-slot mn-body" dir="auto" rows="5" maxlength="2000"></textarea></div></div>
+        <div class="mn-row-actions"><button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium">Add</button><button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium">Cancel</button></div></form></section><section class="mud-paper mud-elevation-1 mn-card"><div class="mud-tail-datatable"></div><p class="mud-typography mud-typography-body2" style="color: var(--mud-palette-error)">
+    The table needs MudTail from the UI.MudTail module, which is not active. Check the module catalog and the browser console.
+  </p>
+    <div class="mn-pager"><span class="mud-typography mud-typography-body2 mn-muted">Page 1 of 1 (2 listings)</span>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled>Previous</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled>Next</button></div></section></div>
