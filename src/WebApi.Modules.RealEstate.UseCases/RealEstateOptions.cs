@@ -12,6 +12,15 @@ public sealed class RealEstateOptions
     /// <summary>The most enquiries the public form accepts per hour for the whole agency; the rest get "try later" (spam guard).</summary>
     public int LeadsPerHour { get; set; } = 60;
 
+    /// <summary>
+    /// Show the enquiry form on a listing's public page. Turn it on together with <c>Site:ModulePages:realestate:AcceptForms=true</c>:
+    /// Site refuses a page that holds a post form while it does not accept forms.
+    /// </summary>
+    public bool LeadForm { get; set; }
+
+    /// <summary>How often the job that deletes enquiries past their retention looks for them, in hours (1 to 168). 0 switches the job off; the Leads page still has "Delete expired".</summary>
+    public int LeadPurgeIntervalHours { get; set; } = 6;
+
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }

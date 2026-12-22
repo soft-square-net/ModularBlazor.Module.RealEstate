@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 using soft.square.net.WebApi.Modules.RealEstate.Core.Measures;
@@ -12,7 +14,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Public;
 /// </summary>
 public sealed record GetPublicPageQuery(string? Lang, string? Folder, string? Path, int Page, string? Query) : IQuery<Result<PublicPage>>;
 
-public sealed class GetPublicPageHandler(IReadRepository<Listing> listings) : IQueryHandler<GetPublicPageQuery, Result<PublicPage>>
+public sealed class GetPublicPageHandler(IReadRepository<Listing> listings, IOptions<RealEstateOptions>? options = null) : IQueryHandler<GetPublicPageQuery, Result<PublicPage>>
 {
     public const int PageSize = 12;
     public const int MaxPage = 500;
@@ -30,6 +32,8 @@ public sealed class GetPublicPageHandler(IReadRepository<Listing> listings) : IQ
     /// <summary>The folder is only ever used as a link prefix: one address of the site, no scheme or host.</summary>
     public static string SafeFolder(string? folder) =>
         folder is { Length: > 1 and <= 200 } && folder[0] == '/' && folder[1] != '/' && folder.All(c => c > ' ' && c is not ('"' or '<' or '>' or '\\' or '?' or '#')) ? folder : "/properties";
+
+    private string LeadConsentText(string lang) => LeadConsent.For(lang, Math.Clamp(options?.Value.LeadRetentionMonths ?? 24, 1, 120));
 
     private async ValueTask<Result<PublicPage>> SearchAsync(string lang, string folder, string? query, int page, CancellationToken ct)
     {
@@ -53,7 +57,8 @@ public sealed class GetPublicPageHandler(IReadRepository<Listing> listings) : IQ
         var l = await listings.FirstOrDefaultAsync(new ListingReadByIdSpec(id), ct);
         if (l is null || !ListingStatuses.IsPublishing(l.Status)) return Result.NotFound();
         var canonical = "/" + l.Id.ToString(CultureInfo.InvariantCulture);
-        return new PublicPage(l.Title, PublicHtml.Describe(lang, l), PublicHtml.Detail(lang, folder, l), canonical, null, null, NoIndex: false,
+        var form = options?.Value.LeadForm == true ? PublicHtml.LeadForm(lang, folder, l, LeadConsentText(lang), options.Value.PrivacyUrl, null, null) : null;
+        return new PublicPage(l.Title, PublicHtml.Describe(lang, l), PublicHtml.Detail(lang, folder, l, form), canonical, null, null, NoIndex: false,
             [new PublicLink(l.Title, canonical)], [PublicHtml.JsonLd(lang, folder, l)]);
     }
 }

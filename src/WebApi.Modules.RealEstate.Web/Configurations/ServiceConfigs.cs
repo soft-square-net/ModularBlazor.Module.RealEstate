@@ -23,6 +23,9 @@ public static class ServiceConfigs
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<ListingChangedLiveHandler>(RealEstateEvents.AnyListingEvent);
 
+        // The retention job: deletes enquiries past their retention time, for every active tenant (the runtime starts it with the module).
+        services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.LeadRetentionJob>();
+
         services.AddMediatorSourceGen();
         return services;
     }

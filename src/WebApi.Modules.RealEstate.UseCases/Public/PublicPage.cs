@@ -9,4 +9,4 @@ public sealed record PublicLink(string Name, string Path);
 /// breadcrumbs) are relative to the module's folder.
 /// </summary>
 public sealed record PublicPage(string Title, string? Description, string Html, string? Canonical, string? Previous, string? Next, bool NoIndex,
-    IReadOnlyList<PublicLink> Breadcrumbs, IReadOnlyList<IReadOnlyDictionary<string, object?>> JsonLd);
+    IReadOnlyList<PublicLink> Breadcrumbs, IReadOnlyList<IReadOnlyDictionary<string, object?>> JsonLd, int Status = 200);
