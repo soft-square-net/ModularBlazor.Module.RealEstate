@@ -153,5 +153,11 @@
   "Promote": "ترويج",
   "End promotion": "إنهاء الترويج",
   "Listing #{0} is promoted.": "تم ترويج العقار #{0}.",
-  "The promotion of listing #{0} ended.": "انتهى ترويج العقار #{0}."
+  "The promotion of listing #{0} ended.": "انتهى ترويج العقار #{0}.",
+  "Unit": "الوحدة",
+  "No unit": "بلا وحدة",
+  "Set unit": "تحديد الوحدة",
+  "Rights granted on a unit cover the listings filed in it and in the units below it. Setting the unit needs the publishing right on the listing and on the unit.": "الصلاحيات الممنوحة على وحدة تشمل العقارات المسجّلة فيها وفي الوحدات التابعة لها. تحديد الوحدة يتطلب حق النشر على العقار وعلى الوحدة.",
+  "Listing #{0} is no longer in a unit.": "العقار #{0} لم يعد في أي وحدة.",
+  "Listing #{0} is filed in {1}.": "تم تسجيل العقار #{0} في {1}."
 }

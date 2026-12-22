@@ -350,5 +350,12 @@ The endpoints still only ask that the caller holds the permission somewhere. Eac
 edits, media and deletes, and `realestate.publish` publishes, promotes and files a listing in a unit. Giving a listing to a unit needs
 the publish right on that unit as well as on the listing.
 
-Not yet (T5b-2): a unit picker in the Blazor form (the API takes the unit today), and following Organization's `org.unit-moved.v1` event to
-rebase stored paths when a unit moves, as Content does. Until then a moved unit's listings keep the old path.
+**Following Organization.** The module subscribes to `org.unit-moved.v1`: the stored paths of the listings at or below the moved unit
+are rebased, so rights granted on the unit and its ancestors follow the tree. The handler never saves (the platform's inbox
+transaction does) and does not bump the listing's version, so an editor with the form open is not made to reload. The event record is
+copied into the module (no package reference to Organization).
+
+**The form.** The Listings page reads Organization's local unit list (`GET /api/organization/local/units`, the tenant's own units) once
+and offers a unit picker with a "Set unit" button for a saved listing. Organization is optional: when it is not installed or the caller
+may not read it, the picker is hidden (a listing that already has a unit still shows its id). Setting the unit needs the publish
+right on the listing and on the unit.

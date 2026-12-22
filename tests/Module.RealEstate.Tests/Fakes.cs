@@ -79,6 +79,15 @@ public sealed class FakeApi : HttpMessageHandler
           "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:00:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 0 }
         """;
 
+    /// <summary>When true the fake answers Organization's local unit list (a branch with a team below it, and a unit outside the tenant).</summary>
+    public bool OrganizationInstalled { get; set; }
+
+    private const string Units = """
+        [ { "id": "00000000-0000-0000-0000-000000000009", "orgId": "00000000-0000-0000-0000-000000000001", "parentId": null, "typeKey": "org", "path": "/00000000000000000000000000000009", "nameEn": "Group", "nameAr": "المجموعة", "tags": [], "inTenant": false, "version": 1 },
+          { "id": "11111111-1111-1111-1111-111111111111", "orgId": "00000000-0000-0000-0000-000000000001", "parentId": null, "typeKey": "branch", "path": "/11111111111111111111111111111111", "nameEn": "Cairo branch", "nameAr": "فرع القاهرة", "tags": [], "inTenant": true, "version": 1 },
+          { "id": "22222222-2222-2222-2222-222222222222", "orgId": "00000000-0000-0000-0000-000000000001", "parentId": "11111111-1111-1111-1111-111111111111", "typeKey": "team", "path": "/11111111111111111111111111111111/22222222222222222222222222222222", "nameEn": "Sales team", "nameAr": "فريق المبيعات", "tags": [], "inTenant": true, "version": 1 } ]
+        """;
+
     private const string Places = """
         [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
           { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
@@ -98,6 +107,9 @@ public sealed class FakeApi : HttpMessageHandler
             : path is "/api/realestate/listings/2" or "/api/realestate/listings/2/media" ? Json(Detail)
             : path == "/api/realestate/listings/2/featured" && request.Method == HttpMethod.Put
                 ? Json(Detail.Replace("\"version\": 2", "\"version\": 3").Replace("\"priceHistory\"", "\"isFeatured\": true, \"isSponsored\": true, \"featuredUntil\": \"2027-01-20T09:00:00Z\", \"priceHistory\""))
+            : path == "/api/realestate/listings/2/unit" && request.Method == HttpMethod.Put
+                ? Json(Detail.Replace("\"version\": 2", "\"version\": 3").Replace("\"priceHistory\"", "\"unitId\": \"22222222-2222-2222-2222-222222222222\", \"unitPath\": \"/11111111111111111111111111111111/22222222222222222222222222222222\", \"priceHistory\""))
+            : path == "/api/organization/local/units" && OrganizationInstalled ? Json(Units)
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);

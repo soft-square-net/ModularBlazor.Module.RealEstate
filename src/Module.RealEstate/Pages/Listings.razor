@@ -247,6 +247,25 @@
           }
         </div>
       }
+      @if (_form.Id is not null && (_units.Count > 0 || _form.UnitId is not null))
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Unit"]</h3>
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["Rights granted on a unit cover the listings filed in it and in the units below it. Setting the unit needs the publishing right on the listing and on the unit."]</p>
+        <div class="mn-row-actions">
+          <select class="mud-input-slot" aria-label="@L["Unit"]" @bind="_unitChoice">
+            <option value="">@L["No unit"]</option>
+            @if (_form.UnitId is { } current && _units.All(u => u.Id != current))
+            {
+              <option value="@current.ToString("N")">@current.ToString("N")[..8]…</option>
+            }
+            @foreach (var unit in _units)
+            {
+              <option value="@unit.Id.ToString("N")">@UnitText(unit)</option>
+            }
+          </select>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="SetUnitAsync" disabled="@(Busy || _unitChoice == (_form.UnitId?.ToString("N") ?? ""))">@L["Set unit"]</button>
+        </div>
+      }
       @if (_form.Id is not null)
       {
         <h3 class="mud-typography mud-typography-subtitle1">@L["Photos and files"]</h3>
@@ -351,6 +370,7 @@
     public bool IsFeatured { get; init; }
     public DateTimeOffset? FeaturedUntil { get; init; }
     public bool IsSponsored { get; init; }
+    public Guid? UnitId { get; init; }
     public Guid? PostPublicId { get; init; }
   }
 
@@ -436,7 +456,18 @@
   private string? _text; // the applied text filter
   private int? _status;
   private int? _purpose;
-  private ListingForm? _form;
+  private ListingForm? _formValue;
+
+  // Opening another listing (or the moved copy of this one) puts the unit choice back to where the listing is.
+  private ListingForm? _form
+  {
+    get => _formValue;
+    set
+    {
+      _formValue = value;
+      _unitChoice = value?.UnitId?.ToString("N") ?? "";
+    }
+  }
 
   private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
 
@@ -447,6 +478,8 @@
     if (!firstRender) return;
     await LoadAsync();
     await RunAsync(async () => _places = [.. await Api.ListLocationsAsync()], toast: false);
+    await LoadUnitsAsync();
+    StateHasChanged();
   }
 
   private IReadOnlyList<LocationDto> _places = [];
@@ -525,7 +558,7 @@
     Country = d.Country, StateOrProvince = d.StateOrProvince, City = d.City, LocationId = d.LocationId, UnparsedAddress = d.UnparsedAddress,
     PublicRemarks = d.PublicRemarks, YearBuilt = d.YearBuilt, Furnished = d.Furnished, Latitude = d.Latitude,
     Longitude = d.Longitude, ExpiresOn = d.ExpirationDate?.UtcDateTime.Date, PostPublicId = d.PostPublicId,
-    HoldUntil = d.HoldUntil, IsFeatured = d.IsFeatured == true, FeaturedUntil = d.FeaturedUntil, IsSponsored = d.IsSponsored == true,
+    HoldUntil = d.HoldUntil, IsFeatured = d.IsFeatured == true, FeaturedUntil = d.FeaturedUntil, IsSponsored = d.IsSponsored == true, UnitId = d.UnitId,
     Media = [.. d.Media.OrderBy(m => m.SortOrder).Select(m => new MediaRow { Kind = m.Kind, Url = m.Url, AssetId = m.AssetId, Caption = m.Caption })],
   };
 
@@ -584,6 +617,49 @@
   private int _holdDays = 7;
   private int _featureDays = 30;
   private bool _sponsored;
+
+  // Organization's units, for filing a listing in one. Organization is optional: without it (or without the right to read it) the list stays empty and the section is hidden.
+  private sealed record UnitOption(Guid Id, string Path, string NameEn, string NameAr, bool InTenant);
+
+  private List<UnitOption> _units = [];
+  private bool _unitsLoaded;
+  private string _unitChoice = "";
+
+  private async Task LoadUnitsAsync()
+  {
+    if (_unitsLoaded) return;
+    _unitsLoaded = true;
+    try
+    {
+      var found = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<UnitOption>>("api/organization/local/units");
+      _units = [.. (found ?? []).Where(u => u.InTenant)];
+    }
+    catch (AccessTokenNotAvailableException ex) { ex.Redirect(); }
+    catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException or TaskCanceledException) { _units = []; }
+  }
+
+  private string UnitText(UnitOption unit)
+  {
+    var arabic = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    var name = arabic ? (string.IsNullOrWhiteSpace(unit.NameAr) ? unit.NameEn : unit.NameAr) : (string.IsNullOrWhiteSpace(unit.NameEn) ? unit.NameAr : unit.NameEn);
+    var depth = unit.Path.Count(c => c == '/') - 1;
+    return new string('–', Math.Max(0, depth)) + (depth > 0 ? " " : "") + name;
+  }
+
+  private async Task SetUnitAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    var unit = _unitChoice == "" ? null : _units.FirstOrDefault(u => u.Id.ToString("N") == _unitChoice);
+    if (_unitChoice != "" && unit is null) return;
+    await RunAsync(async () =>
+    {
+      var filed = await Api.SetListingUnitAsync(id, new UnitChange { Version = version, UnitId = unit?.Id, UnitPath = unit?.Path });
+      await MudTail.ToastAsync(unit is null ? L["Listing #{0} is no longer in a unit.", id] : L["Listing #{0} is filed in {1}.", id, UnitText(unit)], "success");
+      _form = ToForm(filed);
+      _unitChoice = _form.UnitId?.ToString("N") ?? "";
+    }, then: LoadAsync);
+  }
 
   private async Task FeatureAsync()
   {
