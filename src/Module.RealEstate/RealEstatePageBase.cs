@@ -15,6 +15,7 @@ public abstract class RealEstatePageBase : ComponentBase
 {
     [Inject] protected IHttpClientFactory HttpClients { get; set; } = default!;
     [Inject] protected MudTailRuntime MudTail { get; set; } = default!;
+    [Inject] protected IModuleDialogs Dialogs { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected IStringLocalizerFactory Texts { get; set; } = default!;
 
