@@ -380,6 +380,110 @@
         }
       }
     },
+    "/api/realestate/listings/{id}/featured": {
+      "put": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Promote a listing on the market until a date (shown first in the public search); sponsored marks a paid promotion.",
+        "operationId": "RealEstate_FeatureListing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "End a promotion now.",
+        "operationId": "RealEstate_UnfeatureListing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/listings/lifecycle/run": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Apply time now: release ended holds, expire listings past their expiration date, end ended promotions (up to 500 a call). The module also does this by itself.",
+        "operationId": "RealEstate_RunListingLifecycle",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/leads": {
       "get": {
         "tags": [
@@ -938,6 +1042,27 @@
   },
   "components": {
     "schemas": {
+      "FeatureRequest": {
+        "required": [
+          "version",
+          "until"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sponsored": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "LeadConsentDto": {
         "required": [
           "language",
@@ -1173,6 +1298,32 @@
       "LeadStatus": {
         "type": "integer"
       },
+      "LifecycleResult": {
+        "required": [
+          "released",
+          "expired",
+          "unfeatured"
+        ],
+        "type": "object",
+        "properties": {
+          "released": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unfeatured": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ListingDetailDto": {
         "required": [
           "id",
@@ -1400,6 +1551,28 @@
             "items": {
               "$ref": "#/components/schemas/ListingMediaDto"
             }
+          },
+          "holdUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isFeatured": {
+            "type": "boolean",
+            "default": false
+          },
+          "featuredUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isSponsored": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2071,6 +2244,13 @@
               "number"
             ],
             "format": "double"
+          },
+          "holdUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       }
