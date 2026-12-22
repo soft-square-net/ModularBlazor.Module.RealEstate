@@ -22,7 +22,8 @@ public sealed record ListingFilter(
     decimal? MaxPrice = null,
     int? MinBedrooms = null,
     string? Text = null,
-    int? LocationId = null);
+    int? LocationId = null,
+    bool PublicOnly = false);
 
 /// <summary>
 /// One page of the listings that match the filter, newest first (by id: SQLite cannot order by DateTimeOffset), untracked. <c>CountAsync</c> with
@@ -34,6 +35,8 @@ public sealed class ListingsPageSpec : Specification<Listing>
     public ListingsPageSpec(ListingFilter filter, int page, int pageSize)
     {
         var q = Query;
+        // The public site shows only what is on the market (Active, Coming Soon), whatever else is asked for.
+        if (filter.PublicOnly) q.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
         if (filter.Status is { } status) q.Where(l => l.Status == status);
         if (filter.Purpose is { } purpose) q.Where(l => l.Purpose == purpose);
         if (!string.IsNullOrWhiteSpace(filter.City))
