@@ -258,4 +258,17 @@ Anonymous `GET /api/realestate/public/pages?lang=&base=&path=&page=&query=` answ
 Only **Active** and **Coming Soon** listings are public; a draft, sold, withdrawn or unknown one is a 404. Filters are a plain GET form
 and accept Arabic-Indic digits (`٣٠٠٠٠٠٠`); unreadable values are ignored. A filtered search is `noindex`. Arabic pages show Arabic-Indic
 digits for prices and areas. Everything is HTML-encoded, there is no script. Photos, the map and the gallery come in T3.
+## Media and map (phase T3, first part)
+
+`PUT /api/realestate/listings/{id}/media` replaces a listing's media; the body is the version read and the ordered items
+`{ kind: Photo|FloorPlan|Brochure|Tour360, url, assetId?, caption? }`. The listing's detail (`GET /listings/{id}`) returns them as `media`.
+Only the public address is kept (the file stays in Storage; pick **public** files with the `picker:asset` dialog). An address is `https://…`
+or one of the site's own (`/path`); anything else (`http:`, `javascript:`, `data:`, `//host`, quotes, spaces) is refused. At most 40 photos
+and 5 of each other kind. The first photo is the cover. A closed or canceled listing cannot change.
+
+The public pages (T2) now show the cover on each result card, and on a listing the photos (gallery), the floor plan, links to brochures and
+360 tours, and an **OpenStreetMap link** for its coordinates (no script, no key, no tiles loaded by the page). The JSON-LD gains `image`,
+`geo` and `hasMap`. Not yet: managing media in the Blazor page, an interactive map and the XR tab (they need script, so they belong in the
+client app, not the script-free public pages).
+
 

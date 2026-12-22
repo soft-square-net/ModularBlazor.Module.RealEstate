@@ -146,4 +146,35 @@ public sealed class EfRepositoryListings : IDisposable
         (await handler.Handle(new("ar", "/ar/properties", "abc", 1, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
         (await handler.Handle(new("ar", "/ar/properties", "", 9, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound); // past the last page
     }
+
+    [Fact]
+    public async Task MediaIsSavedReplacedAndShownAsTheCoverInThePublicSearch()
+    {
+        var saved = await AddAsync(Details(title: "شقة بصور"), status: ListingStatus.Active);
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(saved.Id), Ct))!;
+            listing.SetMedia([new(MediaKind.Photo, "https://cdn.example/old.jpg"), new(MediaKind.Brochure, "https://cdn.example/b.pdf")], Now);
+            await repo.UpdateAsync(listing, Ct);
+        }
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(saved.Id), Ct))!;
+            listing.SetMedia([new(MediaKind.Photo, "https://cdn.example/new.jpg", "f9", "Front")], Now);
+            await repo.UpdateAsync(listing, Ct);
+        }
+
+        await using var check = _database.For("acme");
+        var stored = (await new EfRepository<Listing>(check).FirstOrDefaultAsync(new ListingReadByIdSpec(saved.Id), Ct))!;
+        stored.Media.Select(m => (m.Url, m.AssetId, m.Caption)).ShouldBe([("https://cdn.example/new.jpg", "f9", "Front")]);
+        (await check.Set<ListingMedia>().CountAsync(Ct)).ShouldBe(1); // the replaced rows are gone
+
+        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(check));
+        var search = await handler.Handle(new("en", "/en/properties", "", 1, null), Ct);
+        search.Value.Html.ShouldContain("class=\"re-cover\"");
+        search.Value.Html.ShouldContain("https://cdn.example/new.jpg");
+    }
 }

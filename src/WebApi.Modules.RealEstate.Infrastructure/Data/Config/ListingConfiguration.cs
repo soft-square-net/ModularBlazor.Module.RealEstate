@@ -40,6 +40,21 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
 
         listing.Navigation(l => l.PriceHistory).UsePropertyAccessMode(PropertyAccessMode.Field);
         listing.HasMany(l => l.PriceHistory).WithOne().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.Cascade);
+        listing.Navigation(l => l.Media).UsePropertyAccessMode(PropertyAccessMode.Field);
+        listing.HasMany(l => l.Media).WithOne().HasForeignKey(m => m.ListingId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class ListingMediaConfiguration : IEntityTypeConfiguration<ListingMedia>
+{
+    public void Configure(EntityTypeBuilder<ListingMedia> media)
+    {
+        media.ToTable("listing_media");
+        media.Property(m => m.Kind).HasConversion<int>();
+        media.Property(m => m.Url).HasMaxLength(Listing.UrlMaxLength);
+        media.Property(m => m.AssetId).HasMaxLength(Listing.AssetIdMaxLength);
+        media.Property(m => m.Caption).HasMaxLength(Listing.CaptionMaxLength);
+        media.HasIndex(m => new { m.ListingId, m.SortOrder });
     }
 }
 

@@ -3,13 +3,13 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specif
 /// <summary>One listing with its price history, tracked (for changing it).</summary>
 public sealed class ListingByIdSpec : SingleResultSpecification<Listing>
 {
-    public ListingByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory);
+    public ListingByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).Include(l => l.Media);
 }
 
 /// <summary>One listing with its price history, untracked (for reading it).</summary>
 public sealed class ListingReadByIdSpec : SingleResultSpecification<Listing>
 {
-    public ListingReadByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).AsNoTracking();
+    public ListingReadByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).Include(l => l.Media).AsNoTracking();
 }
 
 /// <summary>What a list can be narrowed by. Every part is optional; <c>Text</c> matches title, city, address and description.</summary>
@@ -61,6 +61,7 @@ public sealed class ListingsPageSpec : Specification<Listing>
                 || (l.UnparsedAddress != null && l.UnparsedAddress.ToLower().Contains(term))
                 || (l.PublicRemarks != null && l.PublicRemarks.ToLower().Contains(term)));
         }
+        if (filter.PublicOnly) q.Include(l => l.Media); // the cover of each card
         q.OrderByDescending(l => l.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .AsNoTracking();

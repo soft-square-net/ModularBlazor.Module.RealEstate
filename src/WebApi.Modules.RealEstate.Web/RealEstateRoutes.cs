@@ -21,6 +21,7 @@ public sealed class RealEstateRoutes : ICarterModule
         Listings.GetById.Map(listings);
         Listings.Create.Map(listings);
         Listings.Edit.Map(listings);
+        Listings.SetMedia.Map(listings);
         Listings.ChangeStatus.Map(listings);
         Listings.Publish.Map(listings);
         Listings.Delete.Map(listings);
