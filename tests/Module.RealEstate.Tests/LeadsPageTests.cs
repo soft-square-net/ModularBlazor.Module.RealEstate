@@ -86,6 +86,7 @@ public sealed class LeadsPageTests : RealEstateTestContext
     {
         var cut = Opened();
 
-        Golden.Match($"leads.{culture}", cut.Markup);
+        // Times are shown in the machine's time zone (the page uses ToLocalTime), so the golden file holds a placeholder.
+        Golden.Match($"leads.{culture}", System.Text.RegularExpressions.Regex.Replace(cut.Markup, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", "yyyy-MM-dd HH:mm"));
     });
 }
