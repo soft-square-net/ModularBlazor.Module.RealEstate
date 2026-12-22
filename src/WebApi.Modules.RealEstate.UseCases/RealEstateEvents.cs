@@ -23,6 +23,12 @@ public static class RealEstateEvents
     /// <summary>Published when a listing moves along its lifecycle (Draft to Active, Active to Closed, ...).</summary>
     public const string ListingStatusChanged = "realestate.listing-status-changed.v1";
 
+    /// <summary>Published when a visitor's enquiry is stored. The data holds ids only: never the visitor's name, phone, email or message.</summary>
+    public const string LeadReceived = "realestate.lead-received.v1";
+
+    /// <summary>What a lead event is about: <c>lead:{id}</c>.</summary>
+    public static string LeadSubject(int id) => $"lead:{id.ToString(CultureInfo.InvariantCulture)}";
+
     /// <summary>Every listing event of this module ('*' matches inside one word).</summary>
     public const string AnyListingEvent = "realestate.listing-*.v1";
 
@@ -43,6 +49,9 @@ public static class RealEstateEvents
 }
 
 /// <summary>The data of <see cref="RealEstateEvents.ListingChanged"/>.</summary>
+/// <summary>The data of <see cref="RealEstateEvents.LeadReceived"/>: ids only, so a subscriber (a notification, an email) reads the lead through the API if it may.</summary>
+public sealed record LeadReceived(int LeadId, int ListingId, string AgentKey);
+
 public sealed record ListingChanged(int Id, int Version, string Title);
 
 /// <summary>The data of <see cref="RealEstateEvents.ListingStatusChanged"/>: the statuses are the enum names.</summary>

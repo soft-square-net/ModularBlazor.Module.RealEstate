@@ -12,6 +12,13 @@ public sealed class ListingReadByIdSpec : SingleResultSpecification<Listing>
     public ListingReadByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).Include(l => l.Media).AsNoTracking();
 }
 
+/// <summary>A listing that is on the market (Active, Coming Soon), by its public key, untracked: what a visitor may write to.</summary>
+public sealed class ListingOnMarketByKeySpec : SingleResultSpecification<Listing>
+{
+    public ListingOnMarketByKeySpec(Guid key) =>
+        Query.Where(l => l.ListingKey == key && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon)).AsNoTracking();
+}
+
 /// <summary>What a list can be narrowed by. Every part is optional; <c>Text</c> matches title, city, address and description.</summary>
 public sealed record ListingFilter(
     ListingStatus? Status = null,
