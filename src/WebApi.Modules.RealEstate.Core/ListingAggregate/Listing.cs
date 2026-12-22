@@ -87,6 +87,17 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>The grant scopes of the listing: <c>unit:{id}</c> for its unit and every ancestor (a grant on a unit covers what is below it).</summary>
     public IReadOnlyList<string> Scopes => UnitPathRules.Scopes(UnitPath);
 
+    /// <summary>
+    /// Follows a moved unit: the stored path after the unit at <paramref name="oldPath"/> moved to <paramref name="newPath"/>. The
+    /// version stays (nobody edited the listing), so an editor with the form open is not made to reload. True when it changed.
+    /// </summary>
+    public bool RebaseUnit(string oldPath, string newPath)
+    {
+        if (UnitPathRules.Rebase(UnitPath, oldPath, newPath) is not { } rebased) return false;
+        UnitPath = rebased;
+        return true;
+    }
+
     /// <summary>Puts the listing in a unit (or takes it out with null). Validates the path; closed and canceled listings are final.</summary>
     public void SetUnit(Guid? unitId, string? unitPath, DateTimeOffset now)
     {

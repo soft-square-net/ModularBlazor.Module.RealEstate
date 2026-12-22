@@ -33,7 +33,7 @@ public static class RealEstateEvents
     public const string AnyListingEvent = "realestate.listing-*.v1";
 
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [AnyListingEvent];
+    public static IReadOnlyList<string> Subscriptions { get; } = [AnyListingEvent, Units.OrgUnitMovedHandler.Type];
 
     /// <summary>What an event is about: <c>listing:{id}</c>.</summary>
     public static string ListingSubject(int id) => $"listing:{id.ToString(CultureInfo.InvariantCulture)}";

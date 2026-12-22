@@ -34,6 +34,18 @@ public static partial class UnitPathRules
         return text;
     }
 
+    /// <summary>
+    /// <paramref name="path"/> after the unit at <paramref name="oldPath"/> moved to <paramref name="newPath"/>; null when
+    /// <paramref name="path"/> is not that unit or below it, or the result would not change or is too long.
+    /// </summary>
+    public static string? Rebase(string? path, string oldPath, string newPath)
+    {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(oldPath) || string.IsNullOrEmpty(newPath)) return null;
+        if (!(path == oldPath || path.StartsWith(oldPath + "/", StringComparison.Ordinal))) return null;
+        var rebased = newPath + path[oldPath.Length..];
+        return rebased == path || rebased.Length > MaxLength ? null : rebased;
+    }
+
     [GeneratedRegex("^(/[0-9a-f]{32})+$")]
     private static partial Regex Pattern();
 }

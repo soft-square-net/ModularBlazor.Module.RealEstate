@@ -103,6 +103,16 @@ public sealed class ListingsPageSpec : Specification<Listing>
     }
 }
 
+/// <summary>The listings in the unit at <paramref name="path"/> or below it, tracked (to rebase their paths when it moves).</summary>
+public sealed class ListingsInUnitTreeSpec : Specification<Listing>
+{
+    public ListingsInUnitTreeSpec(string path)
+    {
+        var below = path + "/";
+        Query.Where(l => l.UnitPath != null && (l.UnitPath == path || l.UnitPath.StartsWith(below)));
+    }
+}
+
 /// <summary>
 /// The listings time has something to do with: a hold that ended, an Active one past its expiration date, a promotion that ended.
 /// Tracked, oldest first, at most <paramref name="max"/>; the job loops until none are left.

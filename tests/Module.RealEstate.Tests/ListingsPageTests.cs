@@ -20,7 +20,7 @@ public sealed class ListingsPageTests : RealEstateTestContext
     {
         var cut = Loaded();
 
-        Api.Calls.ShouldBe([("GET", "/api/realestate/listings?page=1&pageSize=20"), ("GET", "/api/realestate/locations")]);
+        Api.Calls.ShouldBe([("GET", "/api/realestate/listings?page=1&pageSize=20"), ("GET", "/api/realestate/locations"), ("GET", "/api/organization/local/units")]);
         cut.Find(".mn-pager span").TextContent.ShouldBe("Page 1 of 1 (2 listings)");
     }
 

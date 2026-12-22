@@ -161,6 +161,44 @@ public sealed class EfRepositoryListings : IDisposable
     }
 
     [Fact]
+    public async Task ListingsUnderAMovedUnitAreFoundAndRebasedAndTheNewPathIsStored()
+    {
+        var branch = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var team = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var sibling = Guid.Parse("11111111-1111-1111-1111-111111111112");
+        var parent = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var oldBranch = "/" + UnitPathRules.Id(branch);
+        var newBranch = "/" + UnitPathRules.Id(parent) + oldBranch;
+        var a = await AddAsync(Details(title: "في الفرع"));
+        var b = await AddAsync(Details(title: "في الفريق"));
+        var c = await AddAsync(Details(title: "وحدة مجاورة"));
+        await AddAsync(Details(title: "بلا وحدة"));
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            foreach (var (id, unit, path) in new[] { (a.Id, branch, oldBranch), (b.Id, team, oldBranch + "/" + UnitPathRules.Id(team)), (c.Id, sibling, "/" + UnitPathRules.Id(sibling)) })
+            {
+                var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(id), Ct))!;
+                listing.SetUnit(unit, path, Now);
+                await repo.UpdateAsync(listing, Ct);
+            }
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var found = await repo.ListAsync(new ListingsInUnitTreeSpec(oldBranch), Ct);
+            found.Select(l => l.Id).ShouldBe([a.Id, b.Id], ignoreOrder: true); // the neighbour with the same prefix is not below the branch
+            foreach (var listing in found) listing.RebaseUnit(oldBranch, newBranch).ShouldBeTrue();
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var stored = await new EfRepository<Listing>(read).FirstOrDefaultAsync(new ListingReadByIdSpec(b.Id), Ct);
+        stored!.UnitPath.ShouldBe(newBranch + "/" + UnitPathRules.Id(team));
+    }
+
+    [Fact]
     public async Task APromotedListingComesFirstInThePublicSearchAndThePromotionIsStored()
     {
         var older = await AddAsync(Details(title: "الأقدم"), status: ListingStatus.Active);
