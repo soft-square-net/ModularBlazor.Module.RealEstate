@@ -13,6 +13,9 @@ public sealed record ListingDto(
             l.BedroomsTotal, l.BathroomsTotalInteger, l.LivingArea, l.Country, l.City, l.LocationId, l.ModificationTimestamp, l.Version);
 }
 
+/// <summary>One media entry.</summary>
+public sealed record ListingMediaDto(MediaKind Kind, string Url, string? AssetId, string? Caption, int SortOrder);
+
 /// <summary>One entry of the price history.</summary>
 public sealed record PriceChangeDto(decimal? OldPrice, decimal NewPrice, string Currency, string ChangedBy, DateTimeOffset ChangedAt);
 
@@ -23,7 +26,7 @@ public sealed record ListingDetailDto(
     decimal? LivingArea, int? YearBuilt, bool? Furnished, string? Country, string? StateOrProvince, string? City, int? LocationId, string? UnparsedAddress,
     decimal? Latitude, decimal? Longitude, string? PublicRemarks, Guid? PostPublicId, string ListAgentKey, DateTimeOffset? OnMarketDate,
     DateTimeOffset? ExpirationDate, DateTimeOffset CreatedAt, DateTimeOffset ModificationTimestamp, int Version,
-    IReadOnlyList<PriceChangeDto> PriceHistory, IReadOnlyList<ListingStatus> NextStatuses)
+    IReadOnlyList<PriceChangeDto> PriceHistory, IReadOnlyList<ListingStatus> NextStatuses, IReadOnlyList<ListingMediaDto> Media)
 {
     public static ListingDetailDto From(Listing l) =>
         new(l.Id, l.ListingKey, l.Status, l.Title, l.Purpose, l.PropertyType, l.PropertySubType, l.ListPrice, l.OriginalListPrice, l.ClosePrice,
@@ -31,7 +34,8 @@ public sealed record ListingDetailDto(
             l.UnparsedAddress, l.Latitude, l.Longitude, l.PublicRemarks, l.PostPublicId, l.ListAgentKey, l.OnMarketDate, l.ExpirationDate,
             l.CreatedAt, l.ModificationTimestamp, l.Version,
             [.. l.PriceHistory.OrderBy(c => c.ChangedAt).ThenBy(c => c.Id).Select(c => new PriceChangeDto(c.OldPrice, c.NewPrice, c.Currency, c.ChangedBy, c.ChangedAt))],
-            ListingStatuses.Next(l.Status));
+            ListingStatuses.Next(l.Status),
+            [.. l.Media.OrderBy(m => m.SortOrder).Select(m => new ListingMediaDto(m.Kind, m.Url, m.AssetId, m.Caption, m.SortOrder))]);
 }
 
 /// <summary>One page of listings and the total across all pages.</summary>

@@ -67,7 +67,11 @@ public static class PublicHtml
         html.Append("<ul class=\"re-list\">");
         foreach (var l in items)
         {
-            html.Append("<li class=\"re-card\"><h2><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></h2><p class=\"meta\">")
+            html.Append("<li class=\"re-card\">");
+            if (l.Media.Where(m => m.Kind == MediaKind.Photo).OrderBy(m => m.SortOrder).FirstOrDefault() is { } cover)
+                html.Append("<a href=\"").Append(E($"{folder}/{l.Id}")).Append("\" tabindex=\"-1\"><img class=\"re-cover\" loading=\"lazy\" width=\"320\" height=\"200\" src=\"")
+                    .Append(E(cover.Url)).Append("\" alt=\"").Append(E(cover.Caption ?? l.Title)).Append("\"></a>");
+            html.Append("<h2><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></h2><p class=\"meta\">")
                 .Append(E(Describe(lang, l))).Append("</p></li>");
         }
         return html.Append("</ul>").ToString();
@@ -90,9 +94,50 @@ public static class PublicHtml
         Fact(Text(lang, "المدينة", "City"), l.City);
         Fact(Text(lang, "العنوان", "Address"), l.UnparsedAddress);
         html.Append("</dl>");
+        Gallery(html, lang, l);
         if (!string.IsNullOrWhiteSpace(l.PublicRemarks)) html.Append("<p class=\"re-remarks\">").Append(E(l.PublicRemarks).Replace("\n", "<br>")).Append("</p>");
+        if (MapLink(l) is { } map)
+            html.Append("<p class=\"re-map\"><a href=\"").Append(E(map)).Append("\" rel=\"noopener noreferrer nofollow\">").Append(E(Text(lang, "عرض على الخريطة (OpenStreetMap)", "View on the map (OpenStreetMap)"))).Append("</a></p>");
+        var downloads = l.Media.Where(m => m.Kind is MediaKind.Brochure or MediaKind.Tour360).OrderBy(m => m.SortOrder).ToList();
+        if (downloads.Count > 0)
+        {
+            html.Append("<ul class=\"re-files\">");
+            foreach (var m in downloads)
+                html.Append("<li><a href=\"").Append(E(m.Url)).Append("\" rel=\"noopener noreferrer\">")
+                    .Append(E(m.Caption ?? (m.Kind == MediaKind.Brochure ? Text(lang, "كتيّب", "Brochure") : Text(lang, "جولة 360°", "360° tour")))).Append("</a></li>");
+            html.Append("</ul>");
+        }
         html.Append("<p><a href=\"").Append(E(folder)).Append("\">").Append(E(Text(lang, "العودة إلى البحث", "Back to search"))).Append("</a></p></article>");
         return html.ToString();
+    }
+
+    /// <summary>Photos, then floor plans, as figures with their captions. Addresses were checked when saved (https or the site's own).</summary>
+    private static void Gallery(StringBuilder html, string lang, Listing l)
+    {
+        void Figures(MediaKind kind, string cssClass, string heading)
+        {
+            var items = l.Media.Where(m => m.Kind == kind).OrderBy(m => m.SortOrder).ToList();
+            if (items.Count == 0) return;
+            html.Append("<section class=\"").Append(cssClass).Append("\"><h2>").Append(E(heading)).Append("</h2>");
+            foreach (var m in items)
+            {
+                html.Append("<figure><img loading=\"lazy\" src=\"").Append(E(m.Url)).Append("\" alt=\"").Append(E(m.Caption ?? l.Title)).Append("\">");
+                if (!string.IsNullOrWhiteSpace(m.Caption)) html.Append("<figcaption>").Append(E(m.Caption)).Append("</figcaption>");
+                html.Append("</figure>");
+            }
+            html.Append("</section>");
+        }
+        Figures(MediaKind.Photo, "re-gallery", Text(lang, "الصور", "Photos"));
+        Figures(MediaKind.FloorPlan, "re-plans", Text(lang, "المخطط", "Floor plan"));
+    }
+
+    /// <summary>An OpenStreetMap link for the listing's coordinates (no script, no key, no tiles loaded by us), or null without coordinates.</summary>
+    public static string? MapLink(Listing l)
+    {
+        if (l.Latitude is not { } lat || l.Longitude is not { } lon) return null;
+        var la = lat.ToString("0.######", CultureInfo.InvariantCulture);
+        var lo = lon.ToString("0.######", CultureInfo.InvariantCulture);
+        return $"https://www.openstreetmap.org/?mlat={la}&mlon={lo}#map=17/{la}/{lo}";
     }
 
     /// <summary>A schema.org <c>RealEstateListing</c> with its offer.</summary>
@@ -105,6 +150,13 @@ public static class PublicHtml
             ["@context"] = "https://schema.org", ["@type"] = "RealEstateListing", ["name"] = l.Title, ["inLanguage"] = lang,
             ["url"] = $"{folder}/{l.Id}", ["description"] = Describe(lang, l), ["offers"] = offer,
         };
+        var photos = l.Media.Where(m => m.Kind == MediaKind.Photo).OrderBy(m => m.SortOrder).Select(m => m.Url).ToList();
+        if (photos.Count > 0) ld["image"] = photos;
+        if (l.Latitude is { } glat && l.Longitude is { } glon)
+        {
+            ld["geo"] = new Dictionary<string, object?> { ["@type"] = "GeoCoordinates", ["latitude"] = glat, ["longitude"] = glon };
+            ld["hasMap"] = MapLink(l);
+        }
         if (l.OnMarketDate is { } posted) ld["datePosted"] = posted.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (l.City is not null || l.Country is not null)
             ld["contentLocation"] = new Dictionary<string, object?> { ["@type"] = "Place", ["address"] = new Dictionary<string, object?>

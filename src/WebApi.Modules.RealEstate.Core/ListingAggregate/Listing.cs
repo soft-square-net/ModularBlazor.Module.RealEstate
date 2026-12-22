@@ -19,6 +19,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     public const int UserIdLength = 128;
 
     private readonly List<PriceChange> _priceHistory = [];
+    private readonly List<ListingMedia> _media = [];
 
     private Listing() { } // EF Core
 
@@ -74,6 +75,15 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
 
     public IReadOnlyList<PriceChange> PriceHistory => _priceHistory;
 
+    /// <summary>Photos, floor plans, brochures and tours, in order.</summary>
+    public IReadOnlyList<ListingMedia> Media => _media;
+
+    public const int MaxPhotos = 40;
+    public const int MaxOtherMedia = 5;
+    public const int UrlMaxLength = 2000;
+    public const int CaptionMaxLength = 200;
+    public const int AssetIdMaxLength = 64;
+
     public static Listing Create(string agent, ListingDetails details, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(agent) || agent.Length > UserIdLength) throw new DomainException("A listing needs its agent.");
@@ -118,6 +128,44 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         if (to == ListingStatus.Active) OnMarketDate ??= now;
         Status = to;
         Touch(now);
+    }
+
+    /// <summary>
+    /// Replaces the listing's media with <paramref name="items"/>, in the order given. Every address is https or the site's own
+    /// (starting with one slash); at most <see cref="MaxPhotos"/> photos and <see cref="MaxOtherMedia"/> of each other kind.
+    /// Closed and canceled listings are final.
+    /// </summary>
+    public void SetMedia(IReadOnlyList<MediaInput> items, DateTimeOffset now)
+    {
+        if (Status is ListingStatus.Closed or ListingStatus.Canceled)
+            throw new DomainException($"A {Status} listing cannot be changed.");
+        var next = new List<ListingMedia>();
+        foreach (var item in items)
+        {
+            if (!Enum.IsDefined(item.Kind)) throw new DomainException("Choose a kind of media.");
+            var url = (item.Url ?? "").Trim();
+            if (!IsPublicAddress(url)) throw new DomainException("A media address is an https address, or one of the site's own starting with one slash.");
+            var asset = Bounded(item.AssetId, AssetIdMaxLength, "file id");
+            var caption = Bounded(item.Caption, CaptionMaxLength, "caption");
+            next.Add(new ListingMedia(item.Kind, url, asset, caption, next.Count));
+        }
+        if (next.Count(m => m.Kind == MediaKind.Photo) > MaxPhotos) throw new DomainException($"A listing has at most {MaxPhotos} photos.");
+        foreach (var kind in new[] { MediaKind.FloorPlan, MediaKind.Brochure, MediaKind.Tour360 })
+            if (next.Count(m => m.Kind == kind) > MaxOtherMedia) throw new DomainException($"A listing has at most {MaxOtherMedia} files of kind {kind}.");
+        _media.Clear();
+        _media.AddRange(next);
+        Touch(now);
+    }
+
+    /// <summary>
+    /// True for an <c>https://</c> address, or an address of the site itself (one slash, then a path): no other scheme
+    /// (<c>javascript:</c>, <c>data:</c>, <c>http:</c>), no <c>//host</c>, no space, control character, quote or angle bracket.
+    /// </summary>
+    public static bool IsPublicAddress(string url)
+    {
+        if (url.Length is 0 or > UrlMaxLength || url.Any(c => c <= ' ' || c is '"' or '<' or '>' or '\\' or '\x7f')) return false;
+        if (url[0] == '/') return url.Length > 1 && url[1] != '/';
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host.Length > 0 && string.IsNullOrEmpty(uri.UserInfo);
     }
 
     /// <summary>A draft listing can be deleted; any other one is withdrawn or canceled instead, to keep its history.</summary>

@@ -251,6 +251,49 @@
         }
       }
     },
+    "/api/realestate/listings/{id}/media": {
+      "put": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Replace a listing's photos, floor plans, brochures and 360 tours; the order given is the order shown.",
+        "operationId": "RealEstate_SetListingMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/listings/{id}/status": {
       "post": {
         "tags": [
@@ -590,7 +633,8 @@
           "modificationTimestamp",
           "version",
           "priceHistory",
-          "nextStatuses"
+          "nextStatuses",
+          "media"
         ],
         "type": "object",
         "properties": {
@@ -775,6 +819,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListingStatus"
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingMediaDto"
             }
           }
         }
@@ -1054,6 +1104,40 @@
           }
         }
       },
+      "ListingMediaDto": {
+        "required": [
+          "kind",
+          "url",
+          "assetId",
+          "caption",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "url": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ListingPage": {
         "required": [
           "items",
@@ -1152,6 +1236,55 @@
             "type": "string"
           }
         }
+      },
+      "MediaEdit": {
+        "required": [
+          "version",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaInput"
+            }
+          }
+        }
+      },
+      "MediaInput": {
+        "required": [
+          "kind",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "url": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MediaKind": {
+        "type": "integer"
       },
       "NewLocation": {
         "required": [
