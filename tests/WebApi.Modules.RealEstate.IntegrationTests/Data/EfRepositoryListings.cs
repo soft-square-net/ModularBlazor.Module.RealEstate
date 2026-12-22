@@ -125,4 +125,25 @@ public sealed class EfRepositoryListings : IDisposable
         var byRemark = await repo.ListAsync(new ListingsPageSpec(new ListingFilter(Text: "pool"), 1, 20), Ct);
         byRemark.Select(l => l.Title).ShouldBe(["Villa 5"]);
     }
+    [Fact]
+    public async Task ThePublicSearchShowsOnlyWhatIsOnTheMarketForItsTenant()
+    {
+        var active = await AddAsync(Details(title: "شقة معروضة"), status: ListingStatus.Active);
+        var draft = await AddAsync(Details(title: "مسودة"));
+        await AddAsync(Details(title: "شقة أخرى"), tenant: "globex", status: ListingStatus.Active);
+
+        await using var context = _database.For("acme");
+        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(context));
+
+        var search = await handler.Handle(new("ar", "/ar/properties", "", 1, "min=%D9%A1&beds=2"), Ct);
+        search.IsSuccess.ShouldBeTrue();
+        search.Value.Html.ShouldContain($"/ar/properties/{active.Id}");
+        search.Value.Html.ShouldNotContain($"/ar/properties/{draft.Id}");
+        search.Value.NoIndex.ShouldBeTrue(); // a filtered search is not indexed
+
+        (await handler.Handle(new("ar", "/ar/properties", active.Id.ToString(), 1, null), Ct)).IsSuccess.ShouldBeTrue();
+        (await handler.Handle(new("ar", "/ar/properties", draft.Id.ToString(), 1, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await handler.Handle(new("ar", "/ar/properties", "abc", 1, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await handler.Handle(new("ar", "/ar/properties", "", 9, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound); // past the last page
+    }
 }

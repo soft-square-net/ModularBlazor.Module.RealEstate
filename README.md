@@ -239,3 +239,23 @@ Data stays in the Docker volume `realestate-playground-data` and in `playground/
 
 Trunk-based: `main` always builds an installable module; short-lived `feat/...` and `fix/...` branches; a release is
 a tag such as `v1.2.0`.
+
+## Public pages (phase T2)
+
+Anonymous `GET /api/realestate/public/pages?lang=&base=&path=&page=&query=` answers Module.Site's **module pages** contract
+(Site PR "Module pages"). Enable it in the Site host:
+
+```json
+"Site": { "ModulePages": { "realestate": { "Enabled": true, "Prefix": "properties", "Api": "api/realestate/public/pages",
+  "Titles": { "ar": "العقارات", "en": "Properties" } } } }
+```
+
+| Address | Page |
+|---|---|
+| `/{lang}/properties[?filters][&page=]` | search: purpose, city, type, price from/to, bedrooms, text; 12 a page; prev/next links |
+| `/{lang}/properties/{id}` | one listing on the market, with a `RealEstateListing` JSON-LD and breadcrumbs |
+
+Only **Active** and **Coming Soon** listings are public; a draft, sold, withdrawn or unknown one is a 404. Filters are a plain GET form
+and accept Arabic-Indic digits (`٣٠٠٠٠٠٠`); unreadable values are ignored. A filtered search is `noindex`. Arabic pages show Arabic-Indic
+digits for prices and areas. Everything is HTML-encoded, there is no script. Photos, the map and the gallery come in T3.
+
