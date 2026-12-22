@@ -1,5 +1,8 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate.Specifications;
+using soft.square.net.WebApi.Modules.RealEstate.UseCases.Locations;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.Edit;
@@ -13,7 +16,7 @@ public sealed record EditListingCommand(int Id, int Version, ListingDetails Deta
 /// problems filter). It also publishes <see cref="RealEstateEvents.ListingChanged"/> in the same save, through the
 /// outbox: it is sent once that save commits, never when it fails.
 /// </summary>
-public sealed class EditListingHandler(IRepository<Listing> listings, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+public sealed class EditListingHandler(IRepository<Listing> listings, IReadRepository<Location> locations, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
     : ICommandHandler<EditListingCommand, Result<ListingDetailDto>>
 {
     public async ValueTask<Result<ListingDetailDto>> Handle(EditListingCommand command, CancellationToken ct)
@@ -23,6 +26,9 @@ public sealed class EditListingHandler(IRepository<Listing> listings, IAccessSco
         if (listing is null) return Result<ListingDetailDto>.NotFound(ListingResults.NotFoundMessage(command.Id));
         if (listing.Version != command.Version)
             return Result<ListingDetailDto>.Conflict(ListingResults.StaleMessage(command.Id, listing.Version, command.Version));
+
+        if (command.Details.LocationId is { } place && !await locations.AnyAsync(new LocationByIdSpec(place), ct))
+            return Result<ListingDetailDto>.Invalid(new ValidationError(nameof(ListingDetails.LocationId), LocationResults.NotFoundMessage(place)));
 
         listing.Edit(command.Details, me, clock.GetUtcNow());
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listing.Id, listing.Version, listing.Title), RealEstateEvents.ListingSubject(listing.Id));

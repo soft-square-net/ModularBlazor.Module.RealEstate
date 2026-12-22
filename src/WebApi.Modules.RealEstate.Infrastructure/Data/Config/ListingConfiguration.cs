@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Config;
 
@@ -34,6 +35,8 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         // The filters of a list: status first, then the usual narrowing columns.
         listing.HasIndex(l => new { l.Status, l.Purpose, l.City });
         listing.HasIndex(l => l.ListPrice);
+        // A place in use cannot be deleted from under its listings (the delete use case says so first).
+        listing.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
 
         listing.Navigation(l => l.PriceHistory).UsePropertyAccessMode(PropertyAccessMode.Field);
         listing.HasMany(l => l.PriceHistory).WithOne().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.Cascade);
@@ -49,5 +52,20 @@ public sealed class PriceChangeConfiguration : IEntityTypeConfiguration<PriceCha
         change.Property(c => c.NewPrice).HasPrecision(18, 2);
         change.Property(c => c.Currency).HasMaxLength(3);
         change.Property(c => c.ChangedBy).HasMaxLength(Listing.UserIdLength);
+    }
+}
+
+public sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
+{
+    public void Configure(EntityTypeBuilder<Location> place)
+    {
+        place.ToTable("locations"); // Kind stays a number, so ordering by it is tree order
+        place.Property(l => l.Code).HasMaxLength(Location.CodeMaxLength);
+        place.Property(l => l.NameAr).HasMaxLength(Location.NameMaxLength);
+        place.Property(l => l.NameEn).HasMaxLength(Location.NameMaxLength);
+        place.Property(l => l.Version).IsConcurrencyToken();
+        place.HasIndex(l => new { l.TenantId, l.Code }).IsUnique();
+        place.HasIndex(l => l.ParentId);
+        place.HasOne<Location>().WithMany().HasForeignKey(l => l.ParentId).OnDelete(DeleteBehavior.Restrict);
     }
 }

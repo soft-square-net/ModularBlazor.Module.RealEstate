@@ -51,6 +51,8 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     public string? Country { get; private set; }
     public string? StateOrProvince { get; private set; }
     public string? City { get; private set; }
+    /// <summary>The most specific place of the tenant's location tree the listing is in (checked by the use cases).</summary>
+    public int? LocationId { get; private set; }
     public string? UnparsedAddress { get; private set; }
     public decimal? Latitude { get; private set; }
     public decimal? Longitude { get; private set; }
@@ -182,6 +184,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         PublicRemarks = Bounded(d.PublicRemarks, RemarksMaxLength, "description");
         ExpirationDate = d.ExpirationDate;
         PostPublicId = d.PostPublicId;
+        LocationId = d.LocationId;
     }
 
     private static string? Bounded(string? text, int max, string what)
