@@ -16,7 +16,7 @@
         "tags": [
           "Listings"
         ],
-        "summary": "One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms or text.",
+        "summary": "One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms, text or source (an import source, or agency:slug for a portal agency).",
         "operationId": "RealEstate_ListListings",
         "parameters": [
           {
@@ -102,6 +102,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -3680,6 +3687,12 @@
           "modifiedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "listedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

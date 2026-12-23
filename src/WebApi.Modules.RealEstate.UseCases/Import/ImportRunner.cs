@@ -161,7 +161,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         var row = await imported.FirstOrDefaultAsync(new ImportedBySourceKeySpec(sourceName, record.Key), ct);
         if (row is null)
         {
-            var listing = Listing.Import(options.ListAgentUserId, record.Details, record.Status, now, record.Media);
+            var listing = Listing.Import(options.ListAgentUserId, record.Details, record.Status, now, record.Media, sourceName);
             await listings.AddAsync(listing, ct);
             try
             {
@@ -185,7 +185,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
 
         var listingOfRow = await listings.FirstOrDefaultAsync(new ListingByIdSpec(row.ListingId), ct)
             ?? throw new DomainException("the local listing of this record is gone");
-        listingOfRow.ApplyImport(record.Details, record.Status, now, record.Media);
+        listingOfRow.ApplyImport(record.Details, record.Status, now, record.Media, sourceName);
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listingOfRow.Id, listingOfRow.Version, listingOfRow.Title), RealEstateEvents.ListingSubject(listingOfRow.Id));
         row.Seen(record.Modified, record.Hash, now);
         await listings.UpdateAsync(listingOfRow, ct); // one save: the listing, the row and the event

@@ -513,6 +513,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
+                    b.Property<string>("SourceName")
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
                     b.Property<string>("StateOrProvince")
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
@@ -564,6 +568,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("UnitId");
 
                     b.HasIndex("IsFeatured", "Status");
+
+                    b.HasIndex("TenantId", "SourceName");
 
                     b.HasIndex("Status", "Purpose", "City");
 

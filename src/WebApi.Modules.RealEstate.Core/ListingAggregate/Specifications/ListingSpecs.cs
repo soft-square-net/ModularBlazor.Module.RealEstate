@@ -32,7 +32,8 @@ public sealed record ListingFilter(
     int? MinBedrooms = null,
     string? Text = null,
     int? LocationId = null,
-    bool PublicOnly = false);
+    bool PublicOnly = false,
+    string? SourceName = null);
 
 /// <summary>
 /// Whose listings a staff list may show when the caller's right is not tenant-wide: the caller's own, and those in a unit
@@ -82,6 +83,7 @@ public sealed class ListingsPageSpec : Specification<Listing>
             var type = filter.PropertyType.Trim().ToLowerInvariant();
             q.Where(l => l.PropertyType.ToLower() == type);
         }
+        if (!string.IsNullOrWhiteSpace(filter.SourceName)) { var source = filter.SourceName.Trim(); q.Where(l => l.SourceName == source); }
         if (filter.LocationId is { } place) q.Where(l => l.LocationId == place);
         if (filter.MinPrice is { } min) q.Where(l => l.ListPrice >= min);
         if (filter.MaxPrice is { } max) q.Where(l => l.ListPrice <= max);

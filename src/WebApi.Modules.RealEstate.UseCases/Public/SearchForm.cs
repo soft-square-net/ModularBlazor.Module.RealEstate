@@ -9,7 +9,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Public;
 /// What a reader typed into the public search. Digits may be Arabic-Indic (<c>٣٠٠٠٠٠٠</c>); anything unreadable is left out, never an
 /// error (a search page always answers). Text is at most 100 characters and at least two.
 /// </summary>
-public sealed record SearchForm(ListingPurpose? Purpose, string? City, string? PropertyType, decimal? MinPrice, decimal? MaxPrice, int? MinBedrooms, string? Text)
+public sealed record SearchForm(ListingPurpose? Purpose, string? City, string? PropertyType, decimal? MinPrice, decimal? MaxPrice, int? MinBedrooms, string? Text, string? Agency = null)
 {
     public const int MaxText = 100;
 
@@ -31,7 +31,8 @@ public sealed record SearchForm(ListingPurpose? Purpose, string? City, string? P
         if (min > max) (min, max) = (max, min);
         return new SearchForm(
             values.TryGetValue("purpose", out var p) ? p.ToLowerInvariant() switch { "sale" => ListingPurpose.ForSale, "rent" => ListingPurpose.ForRent, _ => null } : null,
-            Text("city"), Text("type"), min, max, Count("beds"), Text("q"));
+            Text("city"), Text("type"), min, max, Count("beds"), Text("q"),
+            values.TryGetValue("agency", out var ag) ? PublicAgencies.ValidSlug(ag.ToLowerInvariant()) : null);
     }
 
     /// <summary>The query string (encoded, no leading <c>?</c>) of what is set, in a fixed order: the page's canonical address.</summary>
@@ -51,6 +52,7 @@ public sealed record SearchForm(ListingPurpose? Purpose, string? City, string? P
         Add("max", MaxPrice?.ToString(CultureInfo.InvariantCulture));
         Add("beds", MinBedrooms?.ToString(CultureInfo.InvariantCulture));
         Add("q", Text);
+        Add("agency", Agency);
         return sb.ToString();
     }
 

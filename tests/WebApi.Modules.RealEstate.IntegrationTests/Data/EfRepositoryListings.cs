@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
@@ -230,7 +231,7 @@ public sealed class EfRepositoryListings : IDisposable
         await AddAsync(Details(title: "شقة أخرى"), tenant: "globex", status: ListingStatus.Active);
 
         await using var context = _database.For("acme");
-        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(context));
+        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(context), new EfRepository<PortalAgency>(context));
 
         var search = await handler.Handle(new("ar", "/ar/properties", "", 1, "min=%D9%A1&beds=2"), Ct);
         search.IsSuccess.ShouldBeTrue();
@@ -269,7 +270,7 @@ public sealed class EfRepositoryListings : IDisposable
         stored.Media.Select(m => (m.Url, m.AssetId, m.Caption)).ShouldBe([("https://cdn.example/new.jpg", "f9", "Front")]);
         (await check.Set<ListingMedia>().CountAsync(Ct)).ShouldBe(1); // the replaced rows are gone
 
-        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(check));
+        var handler = new soft.square.net.WebApi.Modules.RealEstate.UseCases.Public.GetPublicPageHandler(new EfRepository<Listing>(check), new EfRepository<PortalAgency>(check));
         var search = await handler.Handle(new("en", "/en/properties", "", 1, null), Ct);
         search.Value.Html.ShouldContain("class=\"re-cover\"");
         search.Value.Html.ShouldContain("https://cdn.example/new.jpg");
@@ -292,18 +293,18 @@ public sealed class EfRepositoryListings : IDisposable
 
         await using var read = _database.For("acme");
         var repo2 = new EfRepository<Listing>(read);
-        var feed = await new UseCases.Public.GetPublicFeedHandler(repo2).Handle(new(1, 1, "en"), Ct);
+        var feed = await new UseCases.Public.GetPublicFeedHandler(repo2, new EfRepository<PortalAgency>(read)).Handle(new(1, 1, "en"), Ct);
         feed.Value.Total.ShouldBe(2);
         feed.Value.Items.Select(e => e.Id).ShouldBe([first.Id]); // oldest first, one a page
         feed.Value.Items[0].Text.ShouldBe("وصف عام");
-        var next = await new UseCases.Public.GetPublicFeedHandler(repo2).Handle(new(2, 1, "en"), Ct);
+        var next = await new UseCases.Public.GetPublicFeedHandler(repo2, new EfRepository<PortalAgency>(read)).Handle(new(2, 1, "en"), Ct);
         next.Value.Items.Select(e => e.Id).ShouldBe([second.Id]);
 
-        var entry = new UseCases.Public.GetPublicEntryHandler(repo2);
+        var entry = new UseCases.Public.GetPublicEntryHandler(repo2, new EfRepository<PortalAgency>(read));
         (await entry.Handle(new(second.Id, "en"), Ct)).IsSuccess.ShouldBeTrue();
         (await entry.Handle(new(draft.Id, "en"), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
 
-        var widget = new UseCases.Public.GetPublicWidgetHandler(repo2);
+        var widget = new UseCases.Public.GetPublicWidgetHandler(repo2, new EfRepository<PortalAgency>(read));
         var featured = await widget.Handle(new("featured", "ar", "/ar/properties", 4, null, null, null), Ct);
         featured.Value.Html.ShouldContain($"/ar/properties/{first.Id}");
         featured.Value.Html.ShouldNotContain($"/ar/properties/{second.Id}");
