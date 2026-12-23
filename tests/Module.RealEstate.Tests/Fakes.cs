@@ -140,6 +140,12 @@ public sealed class FakeApi : HttpMessageHandler
             "lastRunAt": null, "created": 0, "updated": 0, "skipped": 0, "expired": 0, "lastError": null, "backoffUntil": null, "listings": 0, "takenDown": 0, "version": 1 } ]
         """;
 
+    private const string DuplicatesJson = """
+        [ { "items": [
+            { "id": 11, "listingKey": "0d6e3a52-8f4c-4b0e-bc5b-0c1f5d7a4a11", "title": "شقة في التجمع", "agency": "cairo-homes", "price": 2000000, "currency": "EGP", "area": 120, "city": "Cairo", "latitude": null, "longitude": null, "hidden": false, "hiddenNote": null, "version": 2 },
+            { "id": 12, "listingKey": "0d6e3a52-8f4c-4b0e-bc5b-0c1f5d7a4a12", "title": "Flat in New Cairo", "agency": "nile-estates", "price": 2050000, "currency": "EGP", "area": 121, "city": "Cairo", "latitude": null, "longitude": null, "hidden": true, "hiddenNote": "Duplicate", "version": 5 } ] } ]
+        """;
+
     private const string Places = """
         [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
           { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
@@ -150,7 +156,9 @@ public sealed class FakeApi : HttpMessageHandler
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
         if (request.Content is not null) Bodies.Add(request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult());
-        var answer = path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
+        var answer = path == "/api/realestate/portal/duplicates" ? Json(DuplicatesJson)
+            : path == "/api/realestate/portal/listings/11/hidden" && request.Method == HttpMethod.Post ? Json("{ \"id\": 11, \"listingKey\": \"0d6e3a52-8f4c-4b0e-bc5b-0c1f5d7a4a11\", \"title\": \"x\", \"agency\": \"cairo-homes\", \"price\": 1, \"currency\": \"EGP\", \"area\": 1, \"city\": \"Cairo\", \"latitude\": null, \"longitude\": null, \"hidden\": true, \"hiddenNote\": null, \"version\": 3 }")
+            : path.StartsWith("/api/realestate/listings?", StringComparison.Ordinal)
             ? Json(Listings)
             : path.StartsWith("/api/realestate/leads?", StringComparison.Ordinal) ? Json("{ \"items\": [" + LeadJson + "], \"page\": 1, \"pageSize\": 20, \"total\": 1 }")
             : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Get ? Json(LeadJson)

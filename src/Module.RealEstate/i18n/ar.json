@@ -271,5 +271,15 @@
   "Waiting to be sent to the agency.": "بانتظار الإرسال إلى الوكالة.",
   "Lead #{0} will be sent again.": "سيُعاد إرسال الاستفسار رقم {0}.",
   "Try again": "حاول مرة أخرى",
-  "Erased (with the agency)": "مُحيت (لدى الوكالة)"
+  "Erased (with the agency)": "مُحيت (لدى الوكالة)",
+  "Possible duplicates": "احتمال التكرار",
+  "Listings of different agencies that look like the same property (same type and city, area within 3%, price within 5%). This is a guess: nothing is hidden for you. Needs realestate.portal.": "إعلانات من وكالات مختلفة تبدو لعقار واحد (النوع والمدينة نفسهما، المساحة في حدود 3%، السعر في حدود 5%). هذا تخمين: لا يُخفى شيء تلقائياً. يحتاج إلى الإذن realestate.portal.",
+  "No possible duplicates.": "لا توجد إعلانات يُحتمل تكرارها.",
+  "Group {0}: {1} listings": "المجموعة {0}: {1} إعلانات",
+  "Hidden on this portal": "مخفي في هذه البوابة",
+  "Show again": "إظهار من جديد",
+  "Hide on this portal": "إخفاء في هذه البوابة",
+  "Duplicate of another agency's listing": "مكرر لإعلان وكالة أخرى",
+  "Hidden on this portal.": "أُخفي في هذه البوابة.",
+  "Shown again.": "أُظهر من جديد."
 }

@@ -634,3 +634,19 @@ portal then erases the visitor's contact details. Enquiries about the portal's o
 - **Known limits.** There is no idempotency key: if the agency stored a lead but its answer was lost, the retry creates a second lead there. Two portal
   instances on one database could send the same lead twice. A real agency, its live host and counsel's review of the text have not been tried.
 
+## Multi-agency portal: possible duplicates (phase T8, P4)
+
+Two agencies can list the same flat. The portal's staff (permission `realestate.portal`) see the possible duplicates on **Possible duplicates**
+(`GET /portal/duplicates`) and may hide one on this portal (`POST /portal/listings/{id}/hidden`, with a note) or show it again.
+
+- **The heuristic** (`DuplicateFinder`): listings of **different agencies**, on the market, with the same purpose, property type, city (compared without case) and
+  currency, a living area within 3% and a price within 5%, and, when both have coordinates, within 100 m. A listing without area or price is never matched. Matches
+  are chained into groups. It is a guess, not a fact; nothing is merged, hidden or removed by finding a group.
+- **Hiding** sets `Listing.PortalHiddenAt` (+ a note, at most 200 characters; migration `ListingPortalHidden`). The agency's data is not touched and the importer never
+  changes the flag, so a hidden listing stays hidden through every run. A hidden listing is off the public page and lead form, the feeds and widget, and the RESO
+  endpoint; staff still see it (and it stays in its group, marked hidden). A listing of the portal's own is not hidden this way (edit it instead).
+- **Computed when asked**, not by a background job: at most 5000 on-market agency listings are compared in memory per request, which is cheap at the sizes in the plan. A job
+  and a stored result can follow if a portal outgrows that.
+- **Agency health** (last run, created/updated/skipped, last error, back-off, listings and taken down) was already on the agency page from P1; P4 adds nothing there.
+- **Not checked:** a browser look at the page, the migration on real MySql/Oracle, and how well the thresholds fit real Egyptian listings (they are constants in `DuplicateFinder`).
+
