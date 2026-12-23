@@ -330,6 +330,7 @@
   private string PicturesText(PortalAgencyDto a) =>
       a.CopyCleanupPending ? L["Deleting the copies"]
     : !a.CopyPictures ? L["From the agency's own server"]
+    : !a.Enabled ? L["Copying is on. Pictures are copied once the agency is switched on"]
     : a.PicturesAt is null ? L["Copied to the portal, no pass yet"]
     : L["Copied to the portal. Last pass: {0} copied, {1} failed, {2} skipped", a.PicturesCopied, a.PicturesFailed, a.PicturesSkipped];
 
