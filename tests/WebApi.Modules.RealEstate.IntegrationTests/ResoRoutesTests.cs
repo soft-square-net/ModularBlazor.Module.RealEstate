@@ -38,8 +38,10 @@ public sealed class ResoRoutesTests
         Match(endpoints, "/reso/$metadata").ShouldNotBeNull();
         Match(endpoints, "/reso/Property").ShouldNotBeNull();
         Match(endpoints, $"/reso/Property('{key}')")!["key"].ShouldBe($"'{key}'");
+        Match(endpoints, "/reso/Lookup").ShouldNotBeNull();
         Match(endpoints, "/reso/Owner").ShouldBeNull();
-        endpoints.Count.ShouldBe(4);
+        Match(endpoints, "/reso/Member").ShouldBeNull();
+        endpoints.Count.ShouldBe(5);
         endpoints.ShouldAllBe(e => e.Metadata.Any(m => m is Microsoft.AspNetCore.Authorization.IAllowAnonymous));
     }
 }

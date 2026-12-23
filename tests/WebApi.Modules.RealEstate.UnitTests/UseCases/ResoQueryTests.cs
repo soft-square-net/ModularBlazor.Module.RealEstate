@@ -156,7 +156,37 @@ public sealed class ResoQueryTests
         property.Element(edm + "Key")!.Element(edm + "PropertyRef")!.Attribute("Name")!.Value.ShouldBe("ListingKey");
         property.Elements(edm + "Property").Select(p => (string)p.Attribute("Name")!).ShouldBe(ResoModel.Property.Select(f => f.Name));
         property.Element(edm + "NavigationProperty")!.Attribute("Type")!.Value.ShouldBe("Collection(ModularBlazor.RealEstate.Media)");
-        doc.Descendants(edm + "EntitySet").Single().Attribute("Name")!.Value.ShouldBe("Property");
-        doc.Descendants(edm + "EntityType").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Media"]);
+        doc.Descendants(edm + "EntitySet").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Lookup"]);
+        doc.Descendants(edm + "EntityType").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Media", "Lookup"]);
+    }
+
+    [Fact]
+    public void LookupsListTheFixedEnumerationsWithoutDraftStates()
+    {
+        var (page, error) = ResoLookups.Query(null, null, null, count: true);
+
+        error.ShouldBeNull();
+        page!.Count.ShouldBe(ResoLookups.All.Count);
+        var keys = page.Items.Select(i => (string)i["LookupKey"]!).ToList();
+        keys.ShouldContain("StandardStatus:Coming Soon");
+        keys.ShouldContain("StandardStatus:Active Under Contract");
+        keys.ShouldContain("X_Purpose:Rent");
+        keys.ShouldContain("MediaCategory:Floor Plan");
+        keys.ShouldNotContain(k => k.Contains("Draft") || k.Contains("In Review") || k.Contains("InReview"));
+        keys.Distinct().Count().ShouldBe(keys.Count);
+    }
+
+    [Fact]
+    public void LookupsFilterByNameAndRefuseAnythingElse()
+    {
+        var (page, _) = ResoLookups.Query("LookupName eq 'X_Purpose'", null, null, false);
+        page!.Items.Count.ShouldBe(2);
+        page.Count.ShouldBeNull();
+
+        ResoLookups.Query("LookupValue eq 'Sale'", null, null, false).Error.ShouldNotBeNull();
+        ResoLookups.Query("LookupName eq 'x' or true", null, null, false).Error.ShouldNotBeNull();
+        ResoLookups.Query(null, 501, null, false).Error.ShouldNotBeNull();
+        ResoLookups.Query(null, null, -1, false).Error.ShouldNotBeNull();
+        ResoLookups.Query(null, 0, null, true).Page!.Items.ShouldBeEmpty();
     }
 }

@@ -34,12 +34,16 @@ public static class ResoMetadata
             Prop("MediaKey", "Edm.String", false), Prop("ResourceName", "Edm.String"), Prop("ResourceRecordKey", "Edm.String"),
             Prop("MediaURL", "Edm.String"), Prop("MediaCategory", "Edm.String"), Prop("Order", "Edm.Int32"),
             Prop("ShortDescription", "Edm.String"), Prop("ModificationTimestamp", "Edm.DateTimeOffset"));
+        var lookup = new XElement(Edm + "EntityType", new XAttribute("Name", "Lookup"),
+            new XElement(Edm + "Key", new XElement(Edm + "PropertyRef", new XAttribute("Name", "LookupKey"))),
+            Prop("LookupKey", "Edm.String", false), Prop("LookupName", "Edm.String"), Prop("LookupValue", "Edm.String"), Prop("StandardLookupValue", "Edm.String"));
         // Media is only reachable through Property?$expand=Media (contained), so it has no entity set of its own.
         var container = new XElement(Edm + "EntityContainer", new XAttribute("Name", "Default"),
-            new XElement(Edm + "EntitySet", new XAttribute("Name", "Property"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Property")));
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Property"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Property")),
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Lookup"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Lookup")));
         var document = new XDocument(new XElement(Edmx + "Edmx", new XAttribute("Version", "4.0"),
             new XElement(Edmx + "DataServices",
-                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, container))));
+                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, lookup, container))));
         return document.Declaration is null ? "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + document.ToString(SaveOptions.DisableFormatting) : document.ToString();
     }
 }

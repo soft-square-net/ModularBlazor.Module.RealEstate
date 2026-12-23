@@ -374,7 +374,7 @@ that are on the market (Active, Coming Soon) and only public fields: no owner, a
 The readers (the Seo, Widgets and Search PRs of phase T6) call these through the gateway. The module's own events (`realestate.listing-*.v1`)
 already tell Search when to re-read an entry.
 
-## RESO Web API (phase T6b, part 1)
+## RESO Web API (phase T6b, parts 1 and 2)
 
 A **read-only subset** of the RESO Web API (OData v4) under `/api/realestate/reso`, so a portal or another system can pull the listings
 that are on the market with the Data Dictionary's names. It is **aligned with** RESO, **not certified** (open question Q11), and the
@@ -400,6 +400,10 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   caller's values as constants, so it is a database parameter and nothing else; a filter is at most 2000 characters, 200 tokens and 20 deep.
 - **Replication:** `$filter=ModificationTimestamp gt 2027-01-05T10:00:00Z&$orderby=ModificationTimestamp` works on SQL Server, PostgreSQL and
   Oracle. SQLite cannot order by a date with an offset, so it cannot be used there (only the tests run on SQLite).
-- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies), `Lookup` and `OpenHouse` resources; `$batch`; partner sign-in
+- **Lookup (part 2):** `GET /Lookup` lists the fixed enumerations (`StandardStatus`, `X_Purpose`, `LivingAreaUnits`, `MediaCategory`) as RESO `Lookup` records
+  (`LookupKey` = `Name:Value`, `LookupName`, `LookupValue`, `StandardLookupValue`). Only `$filter=LookupName eq '…'`, `$top`, `$skip` and `$count` are read; anything
+  else is a 400. `PropertyType` and `PropertySubType` are free text here, so they have no lookups. The values are the same for every tenant.
+- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies) and `OpenHouse` resources (they need a decision: agents are users and offices are
+  Organization units, so the data is not in this module, an agent's data is public only with consent, and there is no open-house record yet); `$batch`; partner sign-in
   (OAuth 2 client credentials; today it is anonymous, as the public pages are) and rate limits; `$expand` other than Media; a count
   with `$filter` on very large tenants has not been timed. Not tried against RESO's own test tools or a real partner.
