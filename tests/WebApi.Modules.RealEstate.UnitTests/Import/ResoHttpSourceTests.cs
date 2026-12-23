@@ -55,6 +55,7 @@ public sealed class ResoHttpSourceTests
         first.ShouldContain("$filter=ModificationTimestamp ge 2026-12-20T08:00:00Z");
         first.ShouldContain("$orderby=ModificationTimestamp");
         first.ShouldContain("$top=200");
+        first.ShouldContain("$expand=Media");
     }
 
     [Fact]
@@ -176,5 +177,70 @@ public sealed class ResoHttpSourceTests
         var items = string.Join(',', Enumerable.Repeat("""{"ListingKey":"a"}""", 3000));
         var fat = new Script(_ => Json($$"""{"value":[{{items}}],"@odata.nextLink":"Property?$skip=1"}"""));
         (await PullAsync(Source(fat))).Count.ShouldBe(ImportSourceOptions.MaxListingsPerRun);
+    }
+}
+
+/// <summary>The full pass and the single-record read.</summary>
+public sealed class ResoHttpSourceKeysTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class Script(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public List<Uri> Seen { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Seen.Add(request.RequestUri!);
+            return Task.FromResult(answer(request));
+        }
+    }
+
+    private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static ResoHttpSource Source(Script script) =>
+        new(new HttpClient(script), new ImportSourceOptions { BaseUrl = "https://mls.example/reso", Tenant = "acme", ListAgentUserId = "svc" }, new TestClock());
+
+    private static async Task<List<string>> KeysAsync(ResoHttpSource source)
+    {
+        var all = new List<string>();
+        await foreach (var k in source.PullKeysAsync(Ct)) all.Add(k);
+        return all;
+    }
+
+    [Fact]
+    public async Task TheKeysAreReadWithSelectAcrossPages()
+    {
+        var script = new Script(r => r.RequestUri!.Query.Contains("skip") ? Json("""{"value":[{"ListingKey":"c"}]}""")
+            : Json("""{"value":[{"ListingKey":"a"},{"ListingKey":"b"}],"@odata.nextLink":"Property?$skip=2"}"""));
+
+        (await KeysAsync(Source(script))).ShouldBe(["a", "b", "c"]);
+
+        Uri.UnescapeDataString(script.Seen[0].Query).ShouldContain("$select=ListingKey");
+    }
+
+    [Fact]
+    public async Task AKeyListThatWouldBeCutShortFailsInsteadOfBeingPartial()
+    {
+        var endless = new Script(_ => Json("""{"value":[{"ListingKey":"a"}],"@odata.nextLink":"Property?$skip=1"}"""));
+        (await Should.ThrowAsync<ImportSourceException>(() => KeysAsync(Source(endless)))).Message.ShouldContain("nothing is taken down");
+
+        var items = string.Join(',', Enumerable.Repeat("""{"ListingKey":"a"}""", 3000));
+        var fat = new Script(_ => Json($$"""{"value":[{{items}}],"@odata.nextLink":"Property?$skip=1"}"""));
+        await Should.ThrowAsync<ImportSourceException>(() => KeysAsync(Source(fat)));
+    }
+
+    [Fact]
+    public async Task OneRecordIsAskedForByItsKeyWithItsMediaAndTheQuoteIsEscaped()
+    {
+        var script = new Script(_ => Json("""{"value":[{"ListingKey":"it's"}]}"""));
+
+        var record = await Source(script).GetAsync("it's", Ct);
+
+        ((string)record!["ListingKey"]!).ShouldBe("it's");
+        var query = Uri.UnescapeDataString(script.Seen.Single().Query);
+        query.ShouldContain("$filter=ListingKey eq 'it''s'");
+        query.ShouldContain("$expand=Media");
+        (await Source(new Script(_ => Json("""{"value":[]}"""))).GetAsync("x", Ct)).ShouldBeNull();
     }
 }

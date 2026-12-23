@@ -24,6 +24,7 @@ public sealed class ImportStateConfiguration : IEntityTypeConfiguration<ImportSt
         state.ToTable("import_states");
         state.Property(s => s.SourceName).HasMaxLength(ImportedListing.SourceNameLength);
         state.Property(s => s.LastError).HasMaxLength(ImportState.ErrorLength);
+        state.Property(s => s.LockedUntil).IsConcurrencyToken();
         state.HasIndex(s => new { s.TenantId, s.SourceName }).IsUnique();
     }
 }
