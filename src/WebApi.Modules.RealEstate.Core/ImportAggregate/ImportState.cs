@@ -4,6 +4,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Core.ImportAggregate;
 public sealed class ImportState : AggregateRoot<int>, ITenantOwned
 {
     public const int ErrorLength = 500;
+    public const int ReasonsLength = 2000;
 
     private ImportState() { } // EF Core
 
@@ -20,6 +21,8 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
     /// <summary>What went wrong in the last run, or null when it finished cleanly.</summary>
     public string? LastError { get; private set; }
     public int LastExpired { get; private set; }
+    /// <summary>Why records were skipped in the last run, one per line (at most 20 lines, <see cref="ReasonsLength"/> characters): for the report.</summary>
+    public string? LastSkipReasons { get; private set; }
     /// <summary>When the last full pass (which takes down what the source no longer serves) finished; null before the first.</summary>
     public DateTimeOffset? LastFullPassAt { get; private set; }
     /// <summary>How many runs in a row failed; 0 after a clean run.</summary>
@@ -52,8 +55,10 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
             : new() { SourceName = sourceName };
 
     /// <summary>Records one run. The watermark only moves forward, and only when <paramref name="watermark"/> is given.</summary>
-    public void Finished(DateTimeOffset now, DateTimeOffset? watermark, int created, int updated, int skipped, string? error, int expired = 0, bool fullPass = false)
+    public void Finished(DateTimeOffset now, DateTimeOffset? watermark, int created, int updated, int skipped, string? error, int expired = 0, bool fullPass = false, IReadOnlyList<string>? skipReasons = null)
     {
+        var reasons = skipReasons is { Count: > 0 } ? string.Join('\n', skipReasons) : null;
+        LastSkipReasons = reasons is { Length: > ReasonsLength } ? reasons[..ReasonsLength] : reasons;
         if (watermark is { } mark && (Watermark is null || mark > Watermark)) Watermark = mark;
         LastRunAt = now;
         LastCreated = created;

@@ -4,6 +4,7 @@ using Public = soft.square.net.WebApi.Modules.RealEstate.Web.Public;
 using Leads = soft.square.net.WebApi.Modules.RealEstate.Web.Leads;
 using Locations = soft.square.net.WebApi.Modules.RealEstate.Web.Locations;
 using Agents = soft.square.net.WebApi.Modules.RealEstate.Web.Agents;
+using Import = soft.square.net.WebApi.Modules.RealEstate.Web.Import;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
 
@@ -43,6 +44,10 @@ public sealed class RealEstateRoutes : ICarterModule
         Leads.Follow.Map(leads);
         Leads.Delete.Map(leads);
         Leads.Purge.Map(leads);
+
+        var import = app.MapGroup("/import").WithTags("Import").AddEndpointFilter<RealEstateProblemsFilter>();
+
+        Import.Sources.Map(import);
 
         var locations = app.MapGroup("/locations").WithTags("Locations").AddEndpointFilter<RealEstateProblemsFilter>();
 

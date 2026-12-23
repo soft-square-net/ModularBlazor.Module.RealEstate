@@ -510,9 +510,9 @@ Nothing here is committed to this repo: secrets and per-host settings stay in th
 Changing the workflow means shipping a new version file (`listing-review.v2.json`) in the module; a released version never changes, and runs already started finish on
 the version they began with.
 
-## RESO importer (phase T7, I1 and I2)
+## RESO importer (phase T7, I1 to I3)
 
-The module can read listings from another system's RESO Web API (another tenant of this platform, or an MLS) and keep them as read-only listings. Plan: `docs/t7-reso-importer-plan.md`. I1 creates and updates; I2 adds pictures, the weekly full pass that takes listings down, the run lock and back-off. The report endpoint and page come in I3.
+The module can read listings from another system's RESO Web API (another tenant of this platform, or an MLS) and keep them as read-only listings. Plan: `docs/t7-reso-importer-plan.md`. I1 creates and updates; I2 adds pictures, the weekly full pass that takes listings down, the run lock and back-off. I3 adds the report.
 
 Sources are set in the **host's configuration**, never on a page and never in the repository (the secret stays out of the module's settings too):
 
@@ -542,3 +542,10 @@ I2 adds:
 - **Back-off.** A failed run makes the source wait 1 h, 2 h, 4 h, up to 24 h; a clean run ends it. Other sources are not affected.
 - Imported listings refuse edits from the API with 409 ("imported from another system").
 - No new event types: creates and updates publish `listing-changed`, takedowns `listing-status-changed`.
+
+I3 adds the report and the settings reference:
+
+- **`GET /api/realestate/import/sources`** (permission `realestate.import`) lists the sources whose `Tenant` is the caller's tenant: the source's host name, whether it is on, the settings problem if any, the last run (time, created, updated, skipped, taken down), up to 20 skip reasons, the last error, how far it has read (watermark), the last full pass, failures and back-off, whether a run is going now, and how many listings the source owns (and how many of those are taken down). It never returns the address path, the client id, the secret or any listing data.
+- **Page `/realestate/import`** (menu "Import sources", Arabic included) shows the same, read only. Sources cannot be added or changed from a page, on purpose.
+- Settings of a source (`RealEstate:Import:Sources:<name>`): `Enabled` (false until set), `BaseUrl` (https, no query), `TokenUrl` / `ClientId` / `ClientSecret` / `Scope` (client credentials; leave empty for an open feed), `RemoteTenant` (sent as `X-Tenant`, for a source that is another instance of this platform), `Tenant` (the tenant that gets the listings), `ListAgentUserId` (the tenant's import service user, created by hand), `DefaultCurrency` (default `EGP`), `IntervalHours` (1 to 168, default 6), `AllowPrivateAddresses` (default false). Use placeholders in files you commit; the real values belong in the host's environment or secret store.
+- The job looks at the sources every 10 minutes (the first look 4 minutes after start) and runs a source when its interval has passed.

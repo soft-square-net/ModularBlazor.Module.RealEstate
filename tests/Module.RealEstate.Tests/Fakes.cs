@@ -100,6 +100,17 @@ public sealed class FakeApi : HttpMessageHandler
           { "id": "22222222-2222-2222-2222-222222222222", "orgId": "00000000-0000-0000-0000-000000000001", "parentId": "11111111-1111-1111-1111-111111111111", "typeKey": "team", "path": "/11111111111111111111111111111111/22222222222222222222222222222222", "nameEn": "Sales team", "nameAr": "فريق المبيعات", "tags": [], "inTenant": true, "version": 1 } ]
         """;
 
+    private const string ImportJson = """
+        { "sources": [
+          { "name": "nile-mls", "enabled": true, "host": "mls.example", "intervalHours": 6, "settingsProblem": null,
+            "lastRunAt": "2026-12-23T08:00:00Z", "created": 3, "updated": 2, "skipped": 1, "expired": 4, "skipReasons": ["abc: no PropertyType"],
+            "lastError": "The source answered HTTP 503.", "watermark": "2026-12-22T09:00:00Z", "lastFullPassAt": "2026-12-20T08:00:00Z",
+            "failures": 1, "backoffUntil": "2026-12-23T09:00:00Z", "running": false, "listings": 40, "takenDown": 5 },
+          { "name": "old", "enabled": false, "host": "old.example", "intervalHours": 6, "settingsProblem": null, "lastRunAt": null, "created": 0, "updated": 0,
+            "skipped": 0, "expired": 0, "skipReasons": [], "lastError": null, "watermark": null, "lastFullPassAt": null, "failures": 0, "backoffUntil": null,
+            "running": false, "listings": 0, "takenDown": 0 } ] }
+        """;
+
     private const string Places = """
         [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
           { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
@@ -130,6 +141,7 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/realestate/listings/2/open-houses" && request.Method == HttpMethod.Post ? Json(OpenHouseJson.Trim('[', ']'))
             : path == "/api/realestate/listings/2/open-houses/7" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path == "/api/organization/local/units" && OrganizationInstalled ? Json(Units)
+            : path == "/api/realestate/import/sources" ? Json(ImportJson)
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);

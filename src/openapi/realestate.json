@@ -950,6 +950,27 @@
         }
       }
     },
+    "/api/realestate/import/sources": {
+      "get": {
+        "tags": [
+          "Import"
+        ],
+        "summary": "The RESO import sources of the tenant: settings problems, the last run's counts, skip reasons and errors, the watermark, back-off and how many listings each source owns. No secrets.",
+        "operationId": "RealEstate_GetImportSources",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/locations": {
       "get": {
         "tags": [
@@ -1639,6 +1660,136 @@
           "sponsored": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "ImportReport": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportSourceDto"
+            }
+          }
+        }
+      },
+      "ImportSourceDto": {
+        "required": [
+          "name",
+          "enabled",
+          "host",
+          "intervalHours",
+          "settingsProblem",
+          "lastRunAt",
+          "created",
+          "updated",
+          "skipped",
+          "expired",
+          "skipReasons",
+          "lastError",
+          "watermark",
+          "lastFullPassAt",
+          "failures",
+          "backoffUntil",
+          "running",
+          "listings",
+          "takenDown"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "intervalHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settingsProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "watermark": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastFullPassAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "backoffUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "listings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "takenDown": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3088,6 +3239,9 @@
     },
     {
       "name": "Leads"
+    },
+    {
+      "name": "Import"
     },
     {
       "name": "Locations"
