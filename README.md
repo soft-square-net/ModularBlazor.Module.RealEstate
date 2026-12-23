@@ -432,14 +432,16 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
      secret to the partner by a private channel, never put it in a repository or a module setting.
   2. In the tenant, grant that client id `realestate.reso`, tenant-wide (`POST /api/identity/grants` with `userId` set to the client id).
   3. The partner asks the identity service's token endpoint for a token (`grant_type=client_credentials`, scope `api`) and sends it as `Authorization: Bearer …`
-     to `/api/realestate/reso/…`, naming the tenant the way every other call does.
+     to `/api/realestate/reso/…`. A client-credentials token has no `tenant` claim, so the partner names the tenant with the `X-Tenant` header (or uses the
+     tenant's host name), as for every other call.
   The allowance (`RealEstate:ResoRequestsPerMinute`) is then counted per partner, not per address. Revoking the grant ends access at once (rights are cached
   briefly). The right opens only what the public pages already show; it is not a way to read leads or owner data.
 - **Not done (later parts of T6b):** `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants
   has not been timed. Screens for agents (agreeing to be listed, open houses) are not built (the API is). The feed's `Member`, `Office` and `OpenHouse` queries
-  have only been run against substituted repositories, not a real database. Partner sign-in is covered by tests on a test server with a substituted rights
-  check: it has not been tried with a real token from the identity service, so whether the host fills in the caller on these anonymous-marked routes is still
-  to be seen on a live host. Not tried against RESO's own test tools or a real partner.
+  have only been run against substituted repositories, not a real database. Partner sign-in: the host's code was read (JWT bearer is the default scheme and
+  `UseAuthentication` runs before tenancy and authorization, so a bearer token fills in the caller on routes marked anonymous), and tests with real signed
+  tokens through the same set-up (default JWT scheme, fallback policy that needs a signed-in caller) pass; only the rights check is a stand-in. It has not been
+  run on a live host with a token from the real identity service, with a real grant. Not tried against RESO's own test tools or a real partner.
 
 ## Review workflow (phase T5c, R1: the module's side)
 
