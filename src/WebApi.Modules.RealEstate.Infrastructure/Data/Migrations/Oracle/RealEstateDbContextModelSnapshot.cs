@@ -291,6 +291,17 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("AssignedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("AssignedUserId")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
                     b.Property<DateTimeOffset>("ConsentAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
@@ -385,6 +396,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("ListingId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "AssignedUserId");
 
                     b.HasIndex("TenantId", "ForwardStatus", "NextForwardAt");
 

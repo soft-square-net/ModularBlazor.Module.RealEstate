@@ -11,6 +11,9 @@ public static class RealEstatePermissions
     public const string Publish = "realestate.publish";
     public const string Leads = "realestate.leads";
 
+    /// <summary>Hand a lead to another user (or take it back). Following up and taking an unassigned lead need only <see cref="Leads"/>.</summary>
+    public const string LeadsAssign = "realestate.leads.assign";
+
     /// <summary>See the RESO import sources of the tenant and how their last runs went (no secrets, no data of the listings).</summary>
     public const string Import = "realestate.import";
 
@@ -32,6 +35,7 @@ public static class RealEstatePermissions
         new(Write, "Create, edit and delete listings, and change their status (except publishing)."),
         new(Publish, "Put a listing on the public site: make it Active or Coming Soon."),
         new(Leads, "Read, follow up, export and delete the visitors' enquiries (personal data) of the agency."),
+        new(LeadsAssign, "Assign a visitor's enquiry to another user of the agency, or take it back."),
         new(Import, "See the import sources (RESO feeds the tenant reads) and how their last runs went."),
         new(Portal, "Manage the agencies of the portal: add, test, switch on and off (taking their listings down), and delete them."),
         new(Reso, "Read the RESO feed (Property, Member, Office, OpenHouse, Lookup) when the tenant requires partners to sign in. Give it to a partner's service client."),

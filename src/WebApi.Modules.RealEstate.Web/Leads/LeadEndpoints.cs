@@ -11,11 +11,11 @@ public sealed class List : IEndpoint
         leads.MapGet("/", HandleAsync)
             .RequirePermission(RealEstatePermissions.Leads)
             .WithName("RealEstate_ListLeads")
-            .WithSummary("One page of enquiries, newest first; narrow by status, listing or text (name, email, phone).");
+            .WithSummary("One page of enquiries, newest first; narrow by status, listing, assignee (assigned=me, none or a user id) or text (name, email, phone).");
 
     private static async Task<Results<Ok<LeadPage>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct,
-        int page = 1, int pageSize = 20, LeadStatus? status = null, int? listingId = null, string? text = null) =>
-        (await sender.Send(new ListLeadsQuery(new LeadFilter(status, listingId, text), page, pageSize), ct)).ToOkResult();
+        int page = 1, int pageSize = 20, LeadStatus? status = null, int? listingId = null, string? text = null, string? assigned = null) =>
+        (await sender.Send(new ListLeadsQuery(new LeadFilter(status, listingId, text, assigned), page, pageSize), ct)).ToOkResult();
 }
 
 /// <summary>GET /leads/{id}: one enquiry (also what a visitor gets when they ask to see their data).</summary>
@@ -43,6 +43,35 @@ public sealed class Follow : IEndpoint
 
     private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, LeadFollowUp body, ISender sender, CancellationToken ct) =>
         (await sender.Send(new FollowLeadCommand(id, body.Version, body.Status, body.Note), ct)).ToOkResult();
+}
+
+/// <summary>The request body of an assignment: the user to hand the lead to, or null to take it back.</summary>
+public sealed record LeadAssignmentBody(int Version, string? UserId);
+
+/// <summary>POST /leads/{id}/assign: hand a lead to a user of the tenant, or take it back (userId null). Needs realestate.leads.assign.</summary>
+public sealed class Assign : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
+        leads.MapPost("/{id:int}/assign", HandleAsync)
+            .RequirePermission(RealEstatePermissions.LeadsAssign)
+            .WithName("RealEstate_AssignLead")
+            .WithSummary("Hand a lead to a member of the tenant (or take it back with a null userId). Published as realestate.lead-assigned.v1, ids only; not for a lead passed on to a portal agency.");
+
+    private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, LeadAssignmentBody body, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new AssignLeadCommand(id, body.Version, body.UserId), ct)).ToOkResult();
+}
+
+/// <summary>POST /leads/{id}/take?version=: take an unassigned lead for oneself.</summary>
+public sealed class Take : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
+        leads.MapPost("/{id:int}/take", HandleAsync)
+            .RequirePermission(RealEstatePermissions.Leads)
+            .WithName("RealEstate_TakeLead")
+            .WithSummary("Take a lead nobody has yet. Someone else's lead is not taken from them (that is an assignment).");
+
+    private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, int version, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new TakeLeadCommand(id, version), ct)).ToOkResult();
 }
 
 /// <summary>POST /leads/{id}/forward?version=: try to pass a lead that was not delivered on to its agency again.</summary>
@@ -93,9 +122,9 @@ public sealed class Export : IEndpoint
             .WithName("RealEstate_ExportLeads")
             .WithSummary("The enquiries as CSV (up to 5000 rows).");
 
-    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> HandleAsync(HttpContext http, ISender sender, CancellationToken ct, LeadStatus? status = null, int? listingId = null)
+    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> HandleAsync(HttpContext http, ISender sender, CancellationToken ct, LeadStatus? status = null, int? listingId = null, string? assigned = null)
     {
-        var result = await sender.Send(new ExportLeadsQuery(new LeadFilter(status, listingId)), ct);
+        var result = await sender.Send(new ExportLeadsQuery(new LeadFilter(status, listingId, Assigned: assigned)), ct);
         if (!result.IsSuccess) return result.ToProblem();
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers.ContentDisposition = "attachment; filename=\"leads.csv\"";
