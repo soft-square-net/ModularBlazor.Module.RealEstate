@@ -340,9 +340,9 @@ Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEsta
   assignment, so nothing is sent for a change that rolled back, and a failure in the mail never refuses an assignment. **The text holds no visitor data**: only that an enquiry about the listing (title and
   number) was handed to them. Nothing is sent when mail is off, when a lead is unassigned, when you assign it to yourself or take it (`Take it`), or when the host has no mail module or server.
   Settings: `RealEstate:Notify:Leads` = `Off` | `Assigned` (default) | `AssignedAndNew`, and `RealEstate:Notify:AppBaseUrl` (for example `https://crm.example.com`: adds a button to "My leads"; empty or not an
-  absolute http(s) address means no button). `AssignedAndNew` is accepted but the mail for a **new** lead is phase N2 and is not built: it behaves like `Assigned`.
+  absolute http(s) address means no button). `AssignedAndNew` (N2) also mails the listing's agent when a visitor's enquiry arrives (kind `realestate.lead-new`): only for leads that stay with this site's own agent (not ones passed on to an agency), naming the listing but never the visitor's name, phone, email or message. The mail request is saved with the lead.
 
-Also not done: mail for a new lead (N2), and mail to the visitor.
+Also not done: mail to the visitor.
 
 ## Lifecycle and promotion (phase T5a)
 

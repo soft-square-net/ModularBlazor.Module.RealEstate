@@ -119,7 +119,8 @@ public sealed class PortalSubmitLead
         Lead? stored = null;
         leads.AddAsync(Arg.Do<Lead>(l => stored = l), Arg.Any<CancellationToken>()).Returns(ci => ci.Arg<Lead>());
         var handler = new SubmitLeadHandler(leads, listings, agencies, Substitute.For<soft.square.net.WebApi.Contracts.Messaging.IIntegrationEvents>(),
-            Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.RealEstate.UseCases.RealEstateOptions { LeadRetentionMonths = 12 }), now);
+            Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.RealEstate.UseCases.RealEstateOptions { LeadRetentionMonths = 12 }), now,
+            new LeadMail(Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Listing>>(), Microsoft.Extensions.Options.Options.Create(new soft.square.net.WebApi.Modules.RealEstate.UseCases.RealEstateOptions()), Substitute.For<soft.square.net.WebApi.Contracts.Messaging.IIntegrationEvents>()));
 
         // From a visitor: the portal's two-party text, to be forwarded.
         (await handler.Handle(new SubmitLeadCommand(listing.ListingKey, "Mona", "01001234567", null, null, "en", true, null), Ct)).IsSuccess.ShouldBeTrue();
