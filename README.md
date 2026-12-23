@@ -432,3 +432,12 @@ design is in `docs/t5c-review-workflow-plan.md`). This part is the module's side
 - **Host set-up** (never in this repo): `Workflows__Domains__realestate__ClientId` in the host, the client's secret in the identity service, and a grant of
   `realestate.workflow.command` to that client for each tenant. Tests: `tests/WebApi.Modules.RealEstate.WorkflowTests` runs the platform's contract kit over the
   real routes on a test server with SQLite; it has not been run against the real engine yet (R2).
+
+### The default workflow (R2)
+
+`Workflows/listing-review.v1.json` (offered through the manifest; a released version is never edited, a change is a v2) is the process a submission starts:
+the unit's reviewers (the record's approvers) are asked **Approve and publish**, **Approve as Coming Soon** or **Not approved**; "Not approved" asks for a
+required reason and **Return to the agent** or **Reject**. The agent withdrawing ends the run; editing while it waits goes back to the first question.
+Titles and choices are in Arabic and English. `DefaultWorkflowTests` checks the file against the declaration (every step is declared, every choice and port exists,
+every required input is asked for). **It has not been run on the real engine**: that lab run is still to do, and the "edited while waiting goes back to the question"
+loop in particular needs it.

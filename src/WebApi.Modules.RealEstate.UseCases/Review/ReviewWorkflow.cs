@@ -59,6 +59,9 @@ public static class ReviewWorkflow
 
     public static string Path(string segment) => $"workflow/listings/{{id}}/{segment}";
 
+    /// <summary>The default workflow the module ships (never edit a released version: add v2).</summary>
+    public const string DefaultFile = "Workflows/listing-review.v1.json";
+
     public static ModuleWorkflows Declaration { get; } = Build();
 
     private static ModuleWorkflows Build()
@@ -87,7 +90,7 @@ public static class ReviewWorkflow
                 new WorkflowEventDefinition(Withdrawn, 1, RecordType, WorkflowEventKinds.Signal, Path(Withdrawn), Titles("Listing withdrawn from review", "سُحب إعلان من المراجعة"))
                     { PayloadSchema = versionPayload }
             ],
-            DefaultWorkflows = []
+            DefaultWorkflows = [DefaultFile]
         };
     }
 
