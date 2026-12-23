@@ -16,6 +16,12 @@ public interface IResoSource : IDisposable
 {
     /// <summary>The <c>Property</c> records modified at or after <paramref name="since"/> (all of them when null), oldest first, as the source serves them.</summary>
     IAsyncEnumerable<JsonObject> PullAsync(DateTimeOffset? since, CancellationToken ct);
+
+    /// <summary>The key of every listing the source serves now. Throws when the list cannot be read completely (never a partial list).</summary>
+    IAsyncEnumerable<string> PullKeysAsync(CancellationToken ct);
+
+    /// <summary>One record by its key (with its media), or null when the source does not serve it.</summary>
+    Task<JsonObject?> GetAsync(string key, CancellationToken ct);
 }
 
 public interface IResoSourceFactory
@@ -37,11 +43,31 @@ public sealed class ResoHttpSource(HttpClient http, ImportSourceOptions options,
     private string? _token;
     private DateTimeOffset _tokenUntil;
 
-    public async IAsyncEnumerable<JsonObject> PullAsync(DateTimeOffset? since, [EnumeratorCancellation] CancellationToken ct)
+    private Uri Root => new(options.BaseUrl.TrimEnd('/') + "/");
+
+    public IAsyncEnumerable<JsonObject> PullAsync(DateTimeOffset? since, CancellationToken ct) =>
+        PagesAsync(new Uri(Root, "Property?$expand=Media&$orderby=ModificationTimestamp&$top=" + ImportSourceOptions.PageSize
+            + (since is { } from ? "&$filter=" + Uri.EscapeDataString("ModificationTimestamp ge " + ResoModel.Stamp(from)) : "")), partialIsFine: true, ct);
+
+    /// <summary>Only the keys: a pull that would be cut short by a limit fails instead, because a partial list would take listings down that are still served.</summary>
+    public async IAsyncEnumerable<string> PullKeysAsync([EnumeratorCancellation] CancellationToken ct)
     {
-        var root = new Uri(options.BaseUrl.TrimEnd('/') + "/");
-        var url = new Uri(root, "Property?$orderby=ModificationTimestamp&$top=" + ImportSourceOptions.PageSize
-            + (since is { } from ? "&$filter=" + Uri.EscapeDataString("ModificationTimestamp ge " + ResoModel.Stamp(from)) : ""));
+        await foreach (var record in PagesAsync(new Uri(Root, "Property?$select=ListingKey&$orderby=ListingKey&$top=" + ImportSourceOptions.PageSize), partialIsFine: false, ct))
+            if (record["ListingKey"] is JsonValue v && v.ToString() is { Length: > 0 and <= Core.ImportAggregate.ImportedListing.SourceKeyLength } key)
+                yield return key;
+    }
+
+    public async Task<JsonObject?> GetAsync(string key, CancellationToken ct)
+    {
+        var filter = "ListingKey eq '" + key.Replace("'", "''") + "'";
+        var url = new Uri(Root, "Property?$expand=Media&$top=1&$filter=" + Uri.EscapeDataString(filter));
+        var body = await GetJsonAsync(url, ct);
+        return body["value"] is JsonArray { Count: > 0 } items ? items[0] as JsonObject : null;
+    }
+
+    private async IAsyncEnumerable<JsonObject> PagesAsync(Uri url, bool partialIsFine, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var root = Root;
         var count = 0;
         for (var page = 0; page < ImportSourceOptions.MaxPages; page++)
         {
@@ -50,12 +76,17 @@ public sealed class ResoHttpSource(HttpClient http, ImportSourceOptions options,
             foreach (var item in items)
             {
                 if (item is not JsonObject record) continue;
-                if (++count > ImportSourceOptions.MaxListingsPerRun) yield break;
+                if (++count > ImportSourceOptions.MaxListingsPerRun)
+                {
+                    if (partialIsFine) yield break;
+                    throw new ImportSourceException("The source has more listings than one pass reads; nothing is taken down.");
+                }
                 yield return record;
             }
             if (body["@odata.nextLink"] is not JsonValue link || !link.TryGetValue<string>(out var next) || string.IsNullOrWhiteSpace(next)) yield break;
             url = SameHost(root, next);
         }
+        if (!partialIsFine) throw new ImportSourceException("The source has more pages than one pass reads; nothing is taken down.");
     }
 
     /// <summary>A next link must stay on the source's own host and port (relative links are read against the service root).</summary>

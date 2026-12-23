@@ -155,12 +155,24 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset?>("BackoffUntil")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<int>("LastCreated")
                         .HasColumnType("NUMBER(10)");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<int>("LastExpired")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset?>("LastFullPassAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<DateTimeOffset?>("LastRunAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -170,6 +182,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
 
                     b.Property<int>("LastUpdated")
                         .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<string>("SourceName")
                         .IsRequired()
@@ -225,6 +241,9 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<DateTimeOffset?>("TakenDownAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<string>("TenantId")
                         .IsRequired()

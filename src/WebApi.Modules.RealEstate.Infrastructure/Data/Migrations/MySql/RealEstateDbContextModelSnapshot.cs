@@ -148,12 +148,24 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("BackoffUntil")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("int");
+
                     b.Property<int>("LastCreated")
                         .HasColumnType("int");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<int>("LastExpired")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastFullPassAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("datetime(6)");
@@ -163,6 +175,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
 
                     b.Property<int>("LastUpdated")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("SourceName")
                         .IsRequired()
@@ -216,6 +232,9 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("TakenDownAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()

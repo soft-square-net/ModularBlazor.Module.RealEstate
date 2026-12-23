@@ -207,21 +207,38 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// A listing mirrored from an import source, in the status the source gave it (a RESO status, never Draft or In Review). It owns the data
     /// of the source: only <see cref="ApplyImport"/> changes it afterwards.
     /// </summary>
-    public static Listing Import(string agent, ListingDetails details, ListingStatus status, DateTimeOffset now)
+    public static Listing Import(string agent, ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null)
     {
         var listing = Create(agent, details, now);
         listing.Origin = ListingOrigin.Imported;
+        listing.ReplaceMedia(media ?? []);
         listing.TakeImportedStatus(status, now);
         return listing;
     }
 
     /// <summary>The importer's update: the source's details and status replace what is here (a changed price is added to the history).</summary>
-    public void ApplyImport(ListingDetails details, ListingStatus status, DateTimeOffset now)
+    public void ApplyImport(ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null)
     {
         if (Origin != ListingOrigin.Imported) throw new DomainException("Only an imported listing is changed by the importer.");
         Apply(details, ListAgentKey, now);
+        ReplaceMedia(media ?? []);
         OriginalListPrice ??= ListPrice;
         TakeImportedStatus(status, now);
+    }
+
+    /// <summary>
+    /// The source no longer serves this listing: it is off the market, so it becomes <see cref="ListingStatus.Expired"/> (never deleted; if the source
+    /// serves it again, <see cref="ApplyImport"/> brings it back). Returns false when it was not on the market anyway.
+    /// </summary>
+    public bool TakeDown(DateTimeOffset now)
+    {
+        if (Origin != ListingOrigin.Imported) throw new DomainException("Only an imported listing is taken down by the importer.");
+        if (!ListingStatuses.IsPublishing(Status) && Status != ListingStatus.Hold) return false;
+        Status = ListingStatus.Expired;
+        HoldUntil = null;
+        ClearFeature();
+        Touch(now);
+        return true;
     }
 
     private void TakeImportedStatus(ListingStatus to, DateTimeOffset now)
@@ -362,6 +379,12 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         EnsureLocal();
         if (Status is ListingStatus.Closed or ListingStatus.Canceled)
             throw new DomainException($"A {Status} listing cannot be changed.");
+        ReplaceMedia(items);
+        Touch(now);
+    }
+
+    private void ReplaceMedia(IReadOnlyList<MediaInput> items)
+    {
         var next = new List<ListingMedia>();
         foreach (var item in items)
         {
@@ -377,7 +400,6 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
             if (next.Count(m => m.Kind == kind) > MaxOtherMedia) throw new DomainException($"A listing has at most {MaxOtherMedia} files of kind {kind}.");
         _media.Clear();
         _media.AddRange(next);
-        Touch(now);
     }
 
     /// <summary>

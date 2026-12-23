@@ -7,25 +7,30 @@ using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specificat
 
 namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Import;
 
-/// <summary>What one run of one source did.</summary>
-public sealed record ImportRunResult(int Created, int Updated, int Unchanged, int Skipped, string? Error, IReadOnlyList<string> SkipReasons);
+/// <summary>What one run of one source did. <see cref="Ran"/> is false when another run held the source's lock.</summary>
+public sealed record ImportRunResult(int Created, int Updated, int Unchanged, int Skipped, string? Error, IReadOnlyList<string> SkipReasons, int Expired = 0, bool FullPass = false, bool Ran = true);
 
 /// <summary>
-/// One run of one source in the current tenant: reads what changed since the stored watermark, and creates or updates the local listing of
-/// every record (matched by the source's own key, so a record that comes again never makes a second listing; an unchanged one is not written).
-/// A record this module cannot take is skipped with a reason and never stops the run. If the source fails half way, what was done stays done:
-/// the watermark moves only as far as the records that were handled, and the error is stored for the report.
+/// One run of one source in the current tenant. It takes the source's lock, reads what changed since the stored watermark, and creates or updates
+/// the local listing of every record (matched by the source's own key, so a record that comes again never makes a second listing; an unchanged one
+/// is not written). Once a week it also does a full pass: a listing the source no longer serves goes to <c>Expired</c> (never deleted), and one that
+/// is served again is brought back. A record this module cannot take is skipped with a reason and never stops the run. If the source fails half way,
+/// what was done stays done: the watermark moves only as far as the records that were handled, the error is stored, and the source backs off.
 /// </summary>
 public sealed class ImportRunner(IRepository<Listing> listings, IRepository<ImportedListing> imported, IRepository<ImportState> states, IIntegrationEvents events,
     TimeProvider clock, ILogger<ImportRunner> log)
 {
     private const int MaxReasons = 20;
+    private const int MaxReturnsPerPass = 50;
 
-    /// <summary>True when the source has never run in this tenant, or its interval has passed since the last run.</summary>
+    /// <summary>True when the source has never run in this tenant, or its interval has passed since the last run, and it is neither locked nor backing off after failures.</summary>
     public async Task<bool> IsDueAsync(string sourceName, ImportSourceOptions options, CancellationToken ct)
     {
         var state = await states.FirstOrDefaultAsync(new ImportStateBySourceSpec(sourceName), ct);
-        return state?.LastRunAt is not { } last || clock.GetUtcNow() - last >= options.Interval;
+        if (state is null) return true;
+        var now = clock.GetUtcNow();
+        if (state.IsLocked(now) || state.IsBackingOff(now)) return false;
+        return state.LastRunAt is not { } last || now - last >= options.Interval;
     }
 
     public async Task<ImportRunResult> RunAsync(string sourceName, ImportSourceOptions options, IResoSource source, CancellationToken ct)
@@ -34,11 +39,24 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         var state = await states.FirstOrDefaultAsync(new ImportStateBySourceSpec(sourceName), ct);
         var isNew = state is null;
         state ??= ImportState.For(sourceName);
+        if (!state.TryLock(now)) return new ImportRunResult(0, 0, 0, 0, null, [], Ran: false);
+        try
+        {
+            if (isNew) await states.AddAsync(state, ct); else await states.UpdateAsync(state, ct);
+        }
+        // A lost race on the lock row (a concurrency token, and a unique index for the first run). UseCases does not reference EF Core, so the exception is told by name.
+        catch (Exception e) when (e.GetType().Name.StartsWith("DbUpdate", StringComparison.Ordinal))
+        {
+            log.LogInformation("Real Estate import {Source}: another run took the lock first", sourceName);
+            return new ImportRunResult(0, 0, 0, 0, null, [], Ran: false);
+        }
 
-        int created = 0, updated = 0, unchanged = 0, skipped = 0;
+        int created = 0, updated = 0, unchanged = 0, skipped = 0, expired = 0;
         var reasons = new List<string>();
         DateTimeOffset? reached = null;
         string? error = null;
+        var fullPass = false;
+        var root = new Uri(options.BaseUrl.TrimEnd('/') + "/");
 
         void Skip(string reason)
         {
@@ -46,49 +64,88 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
             if (reasons.Count < MaxReasons) reasons.Add(reason);
         }
 
+        void Count(Written w)
+        {
+            switch (w)
+            {
+                case Written.Created: created++; break;
+                case Written.Updated: updated++; break;
+                default: unchanged++; break;
+            }
+        }
+
         try
         {
             await foreach (var item in source.PullAsync(state.Watermark, ct))
             {
-                var outcome = ResoImportMapper.Map(item, options.DefaultCurrency);
-                if (outcome.Record is null)
-                {
-                    Skip(outcome.Skipped ?? "not importable");
-                }
+                var outcome = ResoImportMapper.Map(item, options.DefaultCurrency, root);
+                if (outcome.Record is null) Skip(outcome.Skipped ?? "not importable");
                 else
                 {
-                    var record = outcome.Record;
-                    try
-                    {
-                        switch (await WriteAsync(sourceName, options, record, now, ct))
-                        {
-                            case Written.Created: created++; break;
-                            case Written.Updated: updated++; break;
-                            default: unchanged++; break;
-                        }
-                    }
-                    catch (DomainException e) { Skip($"{record.Key}: {e.Message}"); }
+                    try { Count(await WriteAsync(sourceName, options, outcome.Record, clock.GetUtcNow(), ct)); }
+                    catch (DomainException e) { Skip($"{outcome.Record.Key}: {e.Message}"); }
                 }
                 if (outcome.Modified is { } modified && (reached is null || modified > reached)) reached = modified;
+            }
+
+            if (state.FullPassDue(clock.GetUtcNow()))
+            {
+                fullPass = true;
+                var served = new HashSet<string>(StringComparer.Ordinal);
+                await foreach (var key in source.PullKeysAsync(ct)) served.Add(key);
+                var rows = await imported.ListAsync(new ImportedBySourceSpec(sourceName), ct);
+                if (served.Count == 0 && rows.Count > 0)
+                    throw new ImportSourceException("The source served no listings at all; nothing is taken down.");
+
+                var returned = 0;
+                foreach (var row in rows)
+                {
+                    if (served.Contains(row.SourceKey))
+                    {
+                        if (row.TakenDownAt is null || returned >= MaxReturnsPerPass) continue;
+                        returned++;
+                        var record = await source.GetAsync(row.SourceKey, ct);
+                        var mapped = record is null ? null : ResoImportMapper.Map(record, options.DefaultCurrency, root).Record;
+                        if (mapped is null) { Skip($"{row.SourceKey}: served again but cannot be read"); continue; }
+                        try { Count(await WriteAsync(sourceName, options, mapped, clock.GetUtcNow(), ct)); }
+                        catch (DomainException e) { Skip($"{row.SourceKey}: {e.Message}"); }
+                    }
+                    else if (row.TakenDownAt is null && await TakeDownAsync(row, ct)) expired++;
+                }
             }
         }
         catch (ImportSourceException e) { error = e.Message; }
 
-        state.Finished(clock.GetUtcNow(), reached, created, updated, skipped, error);
-        if (isNew) await states.AddAsync(state, ct); else await states.UpdateAsync(state, ct);
+        var finished = clock.GetUtcNow();
+        state.Finished(finished, reached, created, updated, skipped, error, expired, fullPass && error is null);
+        await states.UpdateAsync(state, ct);
         if (error is not null) log.LogWarning("Real Estate import {Source}: {Error}", sourceName, error);
-        log.LogInformation("Real Estate import {Source}: {Created} created, {Updated} updated, {Unchanged} unchanged, {Skipped} skipped", sourceName, created, updated, unchanged, skipped);
-        return new ImportRunResult(created, updated, unchanged, skipped, error, reasons);
+        log.LogInformation("Real Estate import {Source}: {Created} created, {Updated} updated, {Unchanged} unchanged, {Skipped} skipped, {Expired} taken down", sourceName, created, updated, unchanged, skipped, expired);
+        return new ImportRunResult(created, updated, unchanged, skipped, error, reasons, expired, fullPass, true);
     }
 
     private enum Written { Created, Updated, Unchanged }
+
+    /// <summary>The source stopped serving this listing: it leaves the market (and the row remembers it, so a later return is noticed). False when it was off the market already.</summary>
+    private async Task<bool> TakeDownAsync(ImportedListing row, CancellationToken ct)
+    {
+        var listing = await listings.FirstOrDefaultAsync(new ListingByIdSpec(row.ListingId), ct);
+        if (listing is null) return false;
+        var from = listing.Status;
+        row.TakenDown(clock.GetUtcNow());
+        var tookDown = listing.TakeDown(clock.GetUtcNow());
+        if (tookDown)
+            events.Publish(RealEstateEvents.ListingStatusChanged, new ListingStatusChanged(listing.Id, listing.Version, from.ToString(), listing.Status.ToString()), RealEstateEvents.ListingSubject(listing.Id));
+        await listings.UpdateAsync(listing, ct); // one save: the listing, the row and the event
+        return tookDown;
+    }
 
     private async Task<Written> WriteAsync(string sourceName, ImportSourceOptions options, MappedRecord record, DateTimeOffset now, CancellationToken ct)
     {
         var row = await imported.FirstOrDefaultAsync(new ImportedBySourceKeySpec(sourceName, record.Key), ct);
         if (row is null)
         {
-            var listing = Listing.Import(options.ListAgentUserId, record.Details, record.Status, now);
+            var listing = Listing.Import(options.ListAgentUserId, record.Details, record.Status, now, record.Media);
             await listings.AddAsync(listing, ct);
             try
             {
@@ -103,7 +160,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
             return Written.Created;
         }
 
-        if (row.ContentHash == record.Hash)
+        if (row.ContentHash == record.Hash && row.TakenDownAt is null)
         {
             row.Seen(record.Modified, record.Hash, now);
             await imported.UpdateAsync(row, ct);
@@ -112,7 +169,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
 
         var listingOfRow = await listings.FirstOrDefaultAsync(new ListingByIdSpec(row.ListingId), ct)
             ?? throw new DomainException("the local listing of this record is gone");
-        listingOfRow.ApplyImport(record.Details, record.Status, now);
+        listingOfRow.ApplyImport(record.Details, record.Status, now, record.Media);
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listingOfRow.Id, listingOfRow.Version, listingOfRow.Title), RealEstateEvents.ListingSubject(listingOfRow.Id));
         row.Seen(record.Modified, record.Hash, now);
         await listings.UpdateAsync(listingOfRow, ct); // one save: the listing, the row and the event

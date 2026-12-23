@@ -19,6 +19,32 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
     public int LastSkipped { get; private set; }
     /// <summary>What went wrong in the last run, or null when it finished cleanly.</summary>
     public string? LastError { get; private set; }
+    public int LastExpired { get; private set; }
+    /// <summary>When the last full pass (which takes down what the source no longer serves) finished; null before the first.</summary>
+    public DateTimeOffset? LastFullPassAt { get; private set; }
+    /// <summary>How many runs in a row failed; 0 after a clean run.</summary>
+    public int Failures { get; private set; }
+    /// <summary>No run before this time (after failures: 1 h, 2 h, 4 h, up to 24 h).</summary>
+    public DateTimeOffset? BackoffUntil { get; private set; }
+    /// <summary>One run per source at a time: set while a run works, so another instance of the host leaves the source alone. It is a concurrency token, and a lock a crashed run left runs out by itself.</summary>
+    public DateTimeOffset? LockedUntil { get; private set; }
+
+    public static readonly TimeSpan FullPassEvery = TimeSpan.FromDays(7);
+    public static readonly TimeSpan LockFor = TimeSpan.FromMinutes(30);
+
+    public bool IsBackingOff(DateTimeOffset now) => BackoffUntil is { } until && until > now;
+    public bool IsLocked(DateTimeOffset now) => LockedUntil is { } until && until > now;
+    public bool FullPassDue(DateTimeOffset now) => LastFullPassAt is not { } last || now - last >= FullPassEvery;
+
+    /// <summary>Takes the run lock; false when another run holds it.</summary>
+    public bool TryLock(DateTimeOffset now)
+    {
+        if (IsLocked(now)) return false;
+        LockedUntil = now + LockFor;
+        return true;
+    }
+
+    public static TimeSpan BackoffAfter(int failures) => TimeSpan.FromHours(Math.Min(Math.Pow(2, Math.Max(failures - 1, 0)), 24));
 
     public static ImportState For(string sourceName) =>
         string.IsNullOrWhiteSpace(sourceName) || sourceName.Length > ImportedListing.SourceNameLength
@@ -26,13 +52,18 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
             : new() { SourceName = sourceName };
 
     /// <summary>Records one run. The watermark only moves forward, and only when <paramref name="watermark"/> is given.</summary>
-    public void Finished(DateTimeOffset now, DateTimeOffset? watermark, int created, int updated, int skipped, string? error)
+    public void Finished(DateTimeOffset now, DateTimeOffset? watermark, int created, int updated, int skipped, string? error, int expired = 0, bool fullPass = false)
     {
         if (watermark is { } mark && (Watermark is null || mark > Watermark)) Watermark = mark;
         LastRunAt = now;
         LastCreated = created;
         LastUpdated = updated;
         LastSkipped = skipped;
+        LastExpired = expired;
+        if (fullPass) LastFullPassAt = now;
+        LockedUntil = null;
         LastError = string.IsNullOrWhiteSpace(error) ? null : error.Length > ErrorLength ? error[..ErrorLength] : error;
+        Failures = LastError is null ? 0 : Failures + 1;
+        BackoffUntil = LastError is null ? null : now + BackoffAfter(Failures);
     }
 }

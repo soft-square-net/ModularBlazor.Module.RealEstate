@@ -161,3 +161,70 @@ public sealed class ResoImportMapperTests
         new ImportSourceOptions { BaseUrl = "https://mls.example/reso", Tenant = "acme", ListAgentUserId = "svc", TokenUrl = "https://id.example/token" }.Problem().ShouldNotBeNull(); // no client
     }
 }
+
+/// <summary>The source's pictures are kept as references, never fetched.</summary>
+public sealed class ResoImportMediaTests
+{
+    private static readonly Uri Root = new("https://mls.example/api/realestate/reso/");
+
+    private static JsonObject Media(string json) => JsonNode.Parse($$"""{"Media": {{json}} }""")!.AsObject();
+
+    [Fact]
+    public void PicturesKeepTheirAddressOrderCategoryAndCaption()
+    {
+        var media = ResoImportMapper.Media(Media("""
+            [{"MediaURL":"https://cdn.example/b.jpg","MediaCategory":"Photo","Order":2,"ShortDescription":"Kitchen"},
+             {"MediaURL":"https://cdn.example/a.jpg","Order":1},
+             {"MediaURL":"https://cdn.example/plan.pdf","MediaCategory":"Floor Plan","Order":3},
+             {"MediaURL":"https://tour.example/x","MediaCategory":"Virtual Tour","Order":4}]
+            """), Root);
+
+        media.Select(m => (m.Kind, m.Url, m.Caption)).ShouldBe([
+            (MediaKind.Photo, "https://cdn.example/a.jpg", null),
+            (MediaKind.Photo, "https://cdn.example/b.jpg", "Kitchen"),
+            (MediaKind.FloorPlan, "https://cdn.example/plan.pdf", null),
+            (MediaKind.Tour360, "https://tour.example/x", null)]);
+        media.ShouldAllBe(m => m.AssetId == null);     // nothing of ours: it is the source's file
+    }
+
+    [Fact]
+    public void APathIsReadAgainstTheSourcesHostAndUnsafeAddressesAreDropped()
+    {
+        var media = ResoImportMapper.Media(Media("""
+            [{"MediaURL":"/files/a.jpg"},
+             {"MediaURL":"//evil.example/a.jpg"},
+             {"MediaURL":"http://cdn.example/b.jpg"},
+             {"MediaURL":"javascript:alert(1)"},
+             {"MediaURL":"https://user:pw@cdn.example/c.jpg"},
+             {"MediaURL":"https://cdn.example/d.jpg","MediaCategory":"Audio"},
+             {"ShortDescription":"no address"}]
+            """), Root);
+
+        media.Select(m => m.Url).ShouldBe(["https://mls.example/files/a.jpg"]);
+    }
+
+    [Fact]
+    public void TooManyPicturesAreCutToTheModulesLimits()
+    {
+        var photos = string.Join(',', Enumerable.Range(1, 60).Select(i => $$"""{"MediaURL":"https://cdn.example/{{i}}.jpg","Order":{{i}}}"""));
+        var plans = string.Join(',', Enumerable.Range(1, 9).Select(i => $$"""{"MediaURL":"https://cdn.example/p{{i}}.pdf","MediaCategory":"Floor Plan","Order":{{100 + i}}}"""));
+
+        var media = ResoImportMapper.Media(Media($"[{photos},{plans}]"), Root);
+
+        media.Count(m => m.Kind == MediaKind.Photo).ShouldBe(Listing.MaxPhotos);
+        media.Count(m => m.Kind == MediaKind.FloorPlan).ShouldBe(Listing.MaxOtherMedia);
+        media.First().Url.ShouldBe("https://cdn.example/1.jpg");
+    }
+
+    [Fact]
+    public void NoMediaMeansNoPicturesAndAChangedPictureChangesTheFingerprint()
+    {
+        ResoImportMapper.Media(JsonNode.Parse("{}")!.AsObject(), Root).ShouldBeEmpty();
+        ResoImportMapper.Media(JsonNode.Parse("""{"Media":"nope"}""")!.AsObject(), Root).ShouldBeEmpty();
+
+        var d = new ListingDetails("t", ListingPurpose.ForSale, "Residential");
+        var one = ResoImportMapper.Hash(d, ListingStatus.Active, [new MediaInput(MediaKind.Photo, "https://cdn.example/a.jpg")]);
+        var other = ResoImportMapper.Hash(d, ListingStatus.Active, [new MediaInput(MediaKind.Photo, "https://cdn.example/b.jpg")]);
+        one.ShouldNotBe(other);
+    }
+}

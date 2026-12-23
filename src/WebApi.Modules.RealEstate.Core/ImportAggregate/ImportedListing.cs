@@ -25,6 +25,10 @@ public sealed class ImportedListing : AggregateRoot<int>, ITenantOwned
     public DateTimeOffset SourceModifiedAt { get; private set; }
     public string ContentHash { get; private set; } = "";
     public DateTimeOffset LastSeenAt { get; private set; }
+    /// <summary>When a full pass found the record gone from the source and the listing was taken down; null while the source serves it.</summary>
+    public DateTimeOffset? TakenDownAt { get; private set; }
+
+    public void TakenDown(DateTimeOffset now) => TakenDownAt = now;
 
     public static ImportedListing Create(string sourceName, string sourceKey, int listingId, DateTimeOffset sourceModifiedAt, string hash, DateTimeOffset now) =>
         new()
@@ -43,6 +47,7 @@ public sealed class ImportedListing : AggregateRoot<int>, ITenantOwned
         SourceModifiedAt = sourceModifiedAt;
         ContentHash = Bounded(hash, HashLength, "hash");
         LastSeenAt = now;
+        TakenDownAt = null;
     }
 
     private static string Bounded(string text, int max, string what) =>

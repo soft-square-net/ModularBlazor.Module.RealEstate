@@ -11,3 +11,9 @@ public sealed class ImportStateBySourceSpec : SingleResultSpecification<ImportSt
 {
     public ImportStateBySourceSpec(string sourceName) => Query.Where(s => s.SourceName == sourceName);
 }
+
+/// <summary>Every row of one source, tracked (a full pass compares them with what the source serves).</summary>
+public sealed class ImportedBySourceSpec : Specification<ImportedListing>
+{
+    public ImportedBySourceSpec(string sourceName) => Query.Where(r => r.SourceName == sourceName);
+}

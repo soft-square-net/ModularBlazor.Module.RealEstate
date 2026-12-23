@@ -510,9 +510,9 @@ Nothing here is committed to this repo: secrets and per-host settings stay in th
 Changing the workflow means shipping a new version file (`listing-review.v2.json`) in the module; a released version never changes, and runs already started finish on
 the version they began with.
 
-## RESO importer (phase T7, I1: create and update)
+## RESO importer (phase T7, I1 and I2)
 
-The module can read listings from another system's RESO Web API (another tenant of this platform, or an MLS) and keep them as read-only listings. Plan: `docs/t7-reso-importer-plan.md`. This first part creates and updates; pictures, taking listings down and the report come in I2 and I3.
+The module can read listings from another system's RESO Web API (another tenant of this platform, or an MLS) and keep them as read-only listings. Plan: `docs/t7-reso-importer-plan.md`. I1 creates and updates; I2 adds pictures, the weekly full pass that takes listings down, the run lock and back-off. The report endpoint and page come in I3.
 
 Sources are set in the **host's configuration**, never on a page and never in the repository (the secret stays out of the module's settings too):
 
@@ -533,3 +533,12 @@ Sources are set in the **host's configuration**, never on a page and never in th
 - A run asks for `ModificationTimestamp ge <watermark>` ordered by it, follows `@odata.nextLink` (same host only), matches records by `ListingKey` (stored in `imported_listings` per tenant and source), writes only when the mapped content changed, and records the watermark, counts and last error (`import_states`).
 - Limits: https only, no redirects, public addresses only (unless `AllowPrivateAddresses`), 30 s per request, 5 MB per answer, 50 pages and 10,000 records per run. A record this module cannot take (unknown status, no type, no timestamp, no city while on the market) is skipped with a reason; it never stops the run.
 - A listing's `ListingChanged` event is published for every create and update, so Search and the widgets follow.
+
+I2 adds:
+
+- **Pictures are references.** The pull asks for `$expand=Media`; the source's `MediaURL`, category (Photo, Floor Plan, Brochure, Virtual Tour), order and caption are stored on the listing as it would store its own, with no file id. Nothing is downloaded or copied. Only https addresses are kept (a path such as `/files/a.jpg`, as this module writes its own, is read against the source's host); at most 40 photos and 5 of each other kind. A change of pictures counts as a change of the record.
+- **Taking down.** Once a week (and on the first run) a clean run also does a *full pass*: it reads every `ListingKey` the source serves (`$select=ListingKey`). A listing the source no longer serves goes to `Expired` (never deleted) and a `listing-status-changed` event is published, so Search and SEO follow. If the source serves it again, the next full pass reads it by key and puts it back. A pass that cannot be read completely (over 50 pages or 10,000 keys, or a source that serves nothing at all while listings exist) takes nothing down.
+- **One run at a time.** A run takes a lock row (30 minutes, so a crashed run does not block for ever; a lost race between two hosts is told by the row's concurrency token) and a locked source is skipped.
+- **Back-off.** A failed run makes the source wait 1 h, 2 h, 4 h, up to 24 h; a clean run ends it. Other sources are not affected.
+- Imported listings refuse edits from the API with 409 ("imported from another system").
+- No new event types: creates and updates publish `listing-changed`, takedowns `listing-status-changed`.

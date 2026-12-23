@@ -10,7 +10,7 @@ using soft.square.net.WebApi.Modules.RealEstate.UseCases.Reso;
 namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Import;
 
 /// <summary>A source record read into this module's terms: what to write, and a fingerprint of it.</summary>
-public sealed record MappedRecord(string Key, DateTimeOffset Modified, ListingDetails Details, ListingStatus Status, string Hash);
+public sealed record MappedRecord(string Key, DateTimeOffset Modified, ListingDetails Details, ListingStatus Status, IReadOnlyList<MediaInput> Media, string Hash);
 
 /// <summary>
 /// The result of reading one record: the mapped record, or the reason it is left out. <see cref="Modified"/> is set whenever the record
@@ -28,7 +28,8 @@ public sealed record MapOutcome(MappedRecord? Record, string? Skipped, DateTimeO
 /// </summary>
 public static class ResoImportMapper
 {
-    public static MapOutcome Map(JsonObject record, string defaultCurrency)
+    /// <param name="sourceRoot">The source's service root: a picture address that is only a path (<c>/files/a.jpg</c>, as this module writes its own) is read against the source's host.</param>
+    public static MapOutcome Map(JsonObject record, string defaultCurrency, Uri? sourceRoot = null)
     {
         var key = Text(record, "ListingKey");
         if (key is null || key.Length > Core.ImportAggregate.ImportedListing.SourceKeyLength) return MapOutcome.Skip("no usable ListingKey");
@@ -75,12 +76,47 @@ public static class ResoImportMapper
             Longitude: lon,
             PublicRemarks: Cut(Text(record, "PublicRemarks"), Listing.RemarksMaxLength));
 
-        return new MapOutcome(new MappedRecord(key, modified, details, status.Value, Hash(details, status.Value)), null, modified);
+        var media = Media(record, sourceRoot);
+        return new MapOutcome(new MappedRecord(key, modified, details, status.Value, media, Hash(details, status.Value, media)), null, modified);
     }
 
     /// <summary>A fingerprint of what would be written: 64 hex characters, the same for the same details and status.</summary>
-    public static string Hash(ListingDetails details, ListingStatus status) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { details, status })))).ToLowerInvariant();
+    public static string Hash(ListingDetails details, ListingStatus status, IReadOnlyList<MediaInput> media) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { details, status, media })))).ToLowerInvariant();
+
+    /// <summary>
+    /// The source's <c>Media</c> (when it was asked with <c>$expand=Media</c>) as picture references: the address stays the source's, nothing is
+    /// downloaded or stored. Only https addresses are kept, in the source's <c>Order</c>, at most <see cref="Listing.MaxPhotos"/> photos and
+    /// <see cref="Listing.MaxOtherMedia"/> of each other kind; the rest is dropped without failing the record.
+    /// </summary>
+    public static IReadOnlyList<MediaInput> Media(JsonObject record, Uri? sourceRoot)
+    {
+        if (record["Media"] is not JsonArray items) return [];
+        var found = new List<(int Order, MediaInput Input)>();
+        var position = 0;
+        foreach (var item in items.OfType<JsonObject>())
+        {
+            position++;
+            var url = Text(item, "MediaURL");
+            if (url is null) continue;
+            if (url.StartsWith('/') && !url.StartsWith("//") && sourceRoot is not null && Uri.TryCreate(new Uri(sourceRoot.GetLeftPart(UriPartial.Authority)), url, out var absolute)) url = absolute.AbsoluteUri;
+            if (url.Length == 0 || url[0] == '/' || !Listing.IsPublicAddress(url)) continue;
+            var kind = (Text(item, "MediaCategory") ?? "Photo").ToLowerInvariant() switch
+            {
+                "floor plan" => MediaKind.FloorPlan,
+                "brochure" => MediaKind.Brochure,
+                "virtual tour" => MediaKind.Tour360,
+                "photo" => MediaKind.Photo,
+                _ => (MediaKind?)null
+            };
+            if (kind is null) continue;
+            found.Add((Whole(item, "Order", 0, 100_000) ?? position, new MediaInput(kind.Value, url, null, Cut(Text(item, "ShortDescription"), Listing.CaptionMaxLength))));
+        }
+        var ordered = found.OrderBy(f => f.Order).Select(f => f.Input).ToList();
+        return [.. ordered.Where(m => m.Kind == MediaKind.Photo).Take(Listing.MaxPhotos)
+            .Concat(ordered.Where(m => m.Kind != MediaKind.Photo).GroupBy(m => m.Kind).SelectMany(g => g.Take(Listing.MaxOtherMedia)))
+            .OrderBy(m => ordered.IndexOf(m))];
+    }
 
     private static string Title(string kind, string? city)
     {
