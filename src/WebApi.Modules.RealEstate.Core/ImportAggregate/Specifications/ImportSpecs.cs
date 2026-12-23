@@ -17,3 +17,9 @@ public sealed class ImportedBySourceSpec : Specification<ImportedListing>
 {
     public ImportedBySourceSpec(string sourceName) => Query.Where(r => r.SourceName == sourceName);
 }
+
+/// <summary>The rows of one source whose listing is still on the market (not taken down), at most <c>take</c>, tracked.</summary>
+public sealed class ImportedLiveBySourceSpec : Specification<ImportedListing>
+{
+    public ImportedLiveBySourceSpec(string sourceName, int take) => Query.Where(r => r.SourceName == sourceName && r.TakenDownAt == null).OrderBy(r => r.Id).Take(take);
+}

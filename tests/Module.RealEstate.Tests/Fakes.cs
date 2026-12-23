@@ -111,6 +111,19 @@ public sealed class FakeApi : HttpMessageHandler
             "running": false, "listings": 0, "takenDown": 0 } ] }
         """;
 
+    private const string AgenciesJson = """
+        [ { "id": 1, "slug": "cairo-homes", "nameAr": "بيوت القاهرة", "nameEn": "Cairo Homes", "phone": null, "website": null, "baseUrl": "https://feed.agency.example/reso",
+            "remoteTenant": null, "tokenUrl": "https://id.agency.example/token", "clientId": "portal", "hasSecret": true, "scope": null, "listAgentUserId": "svc", "defaultCurrency": "EGP",
+            "intervalMinutes": 60, "enabled": true, "takeDownPending": false, "agreementVersion": "2026-12-1", "agreementBy": "staff-1", "agreementAt": "2026-12-23T08:00:00Z",
+            "agreementCurrent": true, "problem": null, "deleted": false, "lastRunAt": "2026-12-23T08:30:00Z", "created": 3, "updated": 1, "skipped": 0, "expired": 0, "lastError": null,
+            "backoffUntil": null, "listings": 12, "takenDown": 2, "version": 4 },
+          { "id": 2, "slug": "nile-estates", "nameAr": "عقارات النيل", "nameEn": "Nile Estates", "phone": null, "website": null, "baseUrl": "https://nile.agency.example/reso",
+            "remoteTenant": null, "tokenUrl": null, "clientId": null, "hasSecret": false, "scope": null, "listAgentUserId": "svc", "defaultCurrency": "EGP",
+            "intervalMinutes": 30, "enabled": false, "takeDownPending": false, "agreementVersion": null, "agreementBy": null, "agreementAt": null,
+            "agreementCurrent": false, "problem": "The agency's address is not on this host's list of allowed hosts (RealEstate:Import:AllowedHosts).", "deleted": false,
+            "lastRunAt": null, "created": 0, "updated": 0, "skipped": 0, "expired": 0, "lastError": null, "backoffUntil": null, "listings": 0, "takenDown": 0, "version": 1 } ]
+        """;
+
     private const string Places = """
         [ { "id": 1, "kind": 0, "parentId": null, "code": "cairo", "nameAr": "القاهرة", "nameEn": "Cairo", "version": 0 },
           { "id": 2, "kind": 1, "parentId": 1, "code": "new-cairo", "nameAr": "القاهرة الجديدة", "nameEn": "New Cairo", "version": 0 } ]
@@ -142,6 +155,10 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/realestate/listings/2/open-houses/7" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path == "/api/organization/local/units" && OrganizationInstalled ? Json(Units)
             : path == "/api/realestate/import/sources" ? Json(ImportJson)
+            : path.StartsWith("/api/realestate/portal/agencies?", StringComparison.Ordinal) && request.Method == HttpMethod.Get ? Json(AgenciesJson)
+            : path == "/api/realestate/portal/agencies/2/test" ? Json("{ \"ok\": false, \"message\": \"The source answered HTTP 401.\", \"sampleKey\": null }")
+            : path.StartsWith("/api/realestate/portal/agreement", StringComparison.Ordinal) ? Json("{ \"version\": \"2026-12-1\", \"language\": \"en\", \"text\": \"I confirm that this agency allowed the portal.\" }")
+            : path.StartsWith("/api/realestate/portal/agencies/", StringComparison.Ordinal) && path.EndsWith("/enabled", StringComparison.Ordinal) ? Json(AgenciesJson.Trim('[', ']').Split("},\n", 2)[0] + "}")
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);

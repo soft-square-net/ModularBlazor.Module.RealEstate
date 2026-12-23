@@ -5,6 +5,7 @@ using Leads = soft.square.net.WebApi.Modules.RealEstate.Web.Leads;
 using Locations = soft.square.net.WebApi.Modules.RealEstate.Web.Locations;
 using Agents = soft.square.net.WebApi.Modules.RealEstate.Web.Agents;
 using Import = soft.square.net.WebApi.Modules.RealEstate.Web.Import;
+using Portal = soft.square.net.WebApi.Modules.RealEstate.Web.Portal;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
 
@@ -48,6 +49,18 @@ public sealed class RealEstateRoutes : ICarterModule
         var import = app.MapGroup("/import").WithTags("Import").AddEndpointFilter<RealEstateProblemsFilter>();
 
         Import.Sources.Map(import);
+
+        var portal = app.MapGroup("/portal").WithTags("Portal").AddEndpointFilter<RealEstateProblemsFilter>();
+
+        Portal.GetAgreement.Map(portal);
+        Portal.ListAgencies.Map(portal);
+        Portal.GetAgency.Map(portal);
+        Portal.CreateAgency.Map(portal);
+        Portal.UpdateAgency.Map(portal);
+        Portal.SetAgencyEnabled.Map(portal);
+        Portal.TestAgency.Map(portal);
+        Portal.DeleteAgency.Map(portal);
+        Portal.RestoreAgency.Map(portal);
 
         var locations = app.MapGroup("/locations").WithTags("Locations").AddEndpointFilter<RealEstateProblemsFilter>();
 

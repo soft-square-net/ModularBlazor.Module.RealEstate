@@ -47,6 +47,17 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
         return true;
     }
 
+    /// <summary>The source was switched off and on again: read everything once more (the watermark and the weekly pass start over), and forget old failures.</summary>
+    public void Reset()
+    {
+        Watermark = null;
+        LastRunAt = null; // due at once
+        LastFullPassAt = null;
+        Failures = 0;
+        BackoffUntil = null;
+        LastError = null;
+    }
+
     public static TimeSpan BackoffAfter(int failures) => TimeSpan.FromHours(Math.Min(Math.Pow(2, Math.Max(failures - 1, 0)), 24));
 
     public static ImportState For(string sourceName) =>

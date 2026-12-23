@@ -217,7 +217,7 @@ dotnet run --project playground --launch-profile dev
 (`Module.RealEstate`, which builds the API client too). Save a file and its project is rebuilt; the build ends with the
 Module SDK's `.module-built` stamp, the WebApi swaps the new server build in without a restart, and the open page
 reloads the client module in place (in about 5 to 8 seconds). The two projects share no project, so the two builds never
-write the same files. They come from the Module SDK (1.0.0-preview.26 or later): the playground project lists them as
+write the same files. They come from the Module SDK (1.0.0-preview.43 or later): the playground project lists them as
 `ModuleWatch` items and `AppHost.cs` calls `builder.AddModuleWatch(webApi)`. To build in the IDE instead, start
 without them:
 
@@ -225,7 +225,7 @@ without them:
 dotnet run --project playground --launch-profile dev -- --Playground:Watch=false
 ```
 
-The swap needs a Platform checkout with the dev reload (ModularBlazor.Platform 1.0.0-preview.26 or later).
+The swap needs a Platform checkout with the dev reload (ModularBlazor.Platform 1.0.0-preview.43 or later).
 
 In Development the platform seeds the tenants `acme` and `globex`. The playground grants the module's permissions in
 `acme` to the dev accounts through `Access:DevGrants`: `acme-admin@modular.local` gets `realestate.*`,
@@ -493,7 +493,7 @@ reviewer's **My work**, in Arabic or English. Not looked at in a browser yet.
 Nothing here is committed to this repo: secrets and per-host settings stay in the host. Review stays off until step 5, and a tenant that does nothing is unchanged.
 
 1. **Install** the module like any module (zip the build output of `src/WebApi.Modules.RealEstate.Web`, upload it). Needs the Organization module, for units and the
-   approvers, and a host on a Platform release with the workflow-provider contracts (the `1.0.0-preview.26` SDK this repo builds against or later); upgrade the host
+   approvers, and a host on a Platform release with the workflow-provider contracts (the `1.0.0-preview.43` SDK this repo builds against or later); upgrade the host
    before the module.
 2. **Service clients.** In the identity service register the domain's client (`workflow-realestate`) and, if the host has none yet, the catalog reader. Host
    configuration, on the hosts that run the engine and those that run this module: `Workflows:Domains:realestate:ClientId` and `:ClientSecret`,
@@ -549,3 +549,45 @@ I3 adds the report and the settings reference:
 - **Page `/realestate/import`** (menu "Import sources", Arabic included) shows the same, read only. Sources cannot be added or changed from a page, on purpose.
 - Settings of a source (`RealEstate:Import:Sources:<name>`): `Enabled` (false until set), `BaseUrl` (https, no query), `TokenUrl` / `ClientId` / `ClientSecret` / `Scope` (client credentials; leave empty for an open feed), `RemoteTenant` (sent as `X-Tenant`, for a source that is another instance of this platform), `Tenant` (the tenant that gets the listings), `ListAgentUserId` (the tenant's import service user, created by hand), `DefaultCurrency` (default `EGP`), `IntervalHours` (1 to 168, default 6), `AllowPrivateAddresses` (default false). Use placeholders in files you commit; the real values belong in the host's environment or secret store.
 - The job looks at the sources every 10 minutes (the first look 4 minutes after start) and runs a source when its interval has passed.
+
+## Multi-agency portal: the agency registry (phase T8, P1)
+
+A **portal** is a tenant that shows the listings of many agencies. Each agency serves its own RESO Web API (phase T6b) and the portal reads it with the
+importer (phase T7). Phase P1 lets the portal's staff manage those agencies on a page instead of editing the host's configuration. The plan, the later
+phases (attribution and an agency filter, lead forwarding, duplicate flags) and the decisions are in `docs/t8-portal-plan.md`.
+
+**The page** `/realestate/portal` (menu "Portal agencies", needs `realestate.portal`, Arabic first): add an agency, change it, **test the connection**,
+switch it on or off, delete and restore it.
+
+- **An agency** has a short name (its slug, never changed), Arabic and English names, a public business phone and website (business data only, never a
+  person's), its RESO address, the sign-in address, client id and **client secret**, the user the imported listings belong to, a default currency and how
+  often it is read (15 minutes to 7 days, default 60 minutes). Its listings carry the import source name `agency:<slug>`.
+- **Allowed hosts.** A page can enter an address, so the host decides where the importer may go: `RealEstate:Import:AllowedHosts` lists host names
+  (`feed.agency.example`, or `*.agency.example` for any subdomain, not the bare domain). **Empty means no registry agency can be read.** The address and the
+  sign-in address must both be on the list, when the agency is saved and again at every read. Every other T7 limit stays (https only, no redirects, no private
+  addresses, 30 s, 5 MB, 50 pages, 10,000 records); a registry agency can never set `AllowPrivateAddresses`.
+- **The secret** is protected with the platform's `ISecretProtector` for this tenant and this agency, stored only in that form, and **never returned**
+  (the page and the API say only "a secret is saved"). An empty field on save keeps it; a value replaces it, also while the agency is on. Needs a host on Platform
+  `1.0.0-preview.33` or later (the release that added the protector); nothing is written to the repo, to logs or to module settings.
+- **Test connection** signs in, reads the first page and maps its first record, without writing anything, and says in words what is wrong (not on the allowed list, the
+  secret cannot be read, sign-in refused, not a RESO feed, no listings, a record that cannot be imported).
+- **Switching on** needs the **republishing agreement** accepted (`GET /portal/agreement?language=`; the page shows it): who accepted it, when and which text version
+  are stored, and a new text version asks again. The module cannot check the licence itself; the wording is a draft for counsel. Switching on also starts the agency
+  from the beginning (new watermark, a full pass), so listings taken down earlier come back at the next run.
+- **Switching off** stops reading the agency and takes its listings down **at once** (status Expired, never deleted, `listing-status-changed` events): the first 200 in the
+  request, the rest by the job within about 10 minutes (the page says "taking its listings down" meanwhile). This closes the gap of the T7 importer, where a source
+  that is switched off in the configuration only stops being read and its listings stay public.
+- **How an agency is reached** (address, tenant, client, scope, agent user, currency) changes only while it is switched off (409 otherwise). Names, contact data, the
+  interval and the secret can change any time. A change made from an old copy of the page is a 409 (versions).
+- **Delete** needs the agency switched off; it is hidden and never read, its short name stays reserved, its listings stay taken down. **Restore** brings it back switched off.
+  At most 500 agencies per portal.
+- **The job.** `ImportJob` now also looks at the registry of every active tenant (each tenant's own agencies only, sequentially, one failing agency or tenant is logged and the
+  others go on) and reads each enabled agency that is due, with the same runner, run lock, back-off and weekly full pass as a configured source.
+
+**API** (all need `realestate.portal`): `GET /portal/agencies[?deleted=true]`, `GET /portal/agencies/{id}`, `POST /portal/agencies`, `PUT /portal/agencies/{id}`,
+`POST /portal/agencies/{id}/enabled`, `POST /portal/agencies/{id}/test`, `DELETE /portal/agencies/{id}?version=`, `POST /portal/agencies/{id}/restore?version=`,
+`GET /portal/agreement`.
+
+**Setting up a portal.** Grant `realestate.portal` to the portal's staff; set `RealEstate:Import:AllowedHosts` in the host's configuration; create the service user the
+imported listings belong to (the importer's "list agent user"); on each agency's side the operator turns on `RealEstate:ResoRequireSignIn` and creates a partner client for
+the portal (T6b). Not in P1: the "Listed by" line and the agency filter on public pages (P2), lead forwarding (P3), duplicates (P4).

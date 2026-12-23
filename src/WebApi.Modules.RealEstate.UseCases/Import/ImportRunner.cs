@@ -124,13 +124,29 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         return new ImportRunResult(created, updated, unchanged, skipped, error, reasons, expired, fullPass, true);
     }
 
+    /// <summary>
+    /// Takes down up to <paramref name="max"/> listings of a source that is no longer read (an agency switched off): each goes to <c>Expired</c>, never deleted.
+    /// True when more are left, so the caller (or the job) comes back for them.
+    /// </summary>
+    public async Task<bool> TakeDownSourceAsync(string sourceName, int max, CancellationToken ct)
+    {
+        var rows = await imported.ListAsync(new ImportedLiveBySourceSpec(sourceName, max + 1), ct);
+        foreach (var row in rows.Take(max)) await TakeDownAsync(row, ct);
+        return rows.Count > max;
+    }
+
     private enum Written { Created, Updated, Unchanged }
 
     /// <summary>The source stopped serving this listing: it leaves the market (and the row remembers it, so a later return is noticed). False when it was off the market already.</summary>
     private async Task<bool> TakeDownAsync(ImportedListing row, CancellationToken ct)
     {
         var listing = await listings.FirstOrDefaultAsync(new ListingByIdSpec(row.ListingId), ct);
-        if (listing is null) return false;
+        if (listing is null)
+        {
+            row.TakenDown(clock.GetUtcNow()); // the local listing is gone: remember it, so a pass does not come back to it for ever
+            await imported.UpdateAsync(row, ct);
+            return false;
+        }
         var from = listing.Status;
         row.TakenDown(clock.GetUtcNow());
         var tookDown = listing.TakeDown(clock.GetUtcNow());

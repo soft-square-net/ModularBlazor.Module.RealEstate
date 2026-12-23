@@ -1,0 +1,286 @@
+@page "/realestate/portal"
+@inherits RealEstatePageBase
+
+@*
+  The agencies the portal reads listings from (GET/POST/PUT/DELETE /api/realestate/portal/agencies, needs realestate.portal). Staff add an agency,
+  test its feed without writing anything, switch it on (after confirming the republishing agreement) or off (its listings are taken down at once),
+  and delete it. The client secret is typed once and never shown again: the page only learns that one is saved. How an agency is reached can be
+  changed only while it is switched off. The address must be on the host's allowed list (RealEstate:Import:AllowedHosts).
+*@
+
+<PageHeader Title="@L["Portal agencies"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Agencies whose listings this portal shows (their RESO Web API). Switching an agency off takes its listings down. Needs realestate.portal."]
+    </p>
+    <div class="mn-actions">
+      <button type="button" id="mn-portal-add" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="StartAdd" disabled="@Busy">@L["Add an agency"]</button>
+      <button type="button" id="mn-portal-refresh" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+      <label class="mn-inline"><input id="mn-portal-deleted" type="checkbox" checked="@_showDeleted" @onchange="ToggleDeletedAsync" /> @L["Show deleted"]</label>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-2 mn-card" id="mn-portal-form">
+      <h2 class="mud-typography mud-typography-h6">@(_editing is null ? L["Add an agency"] : L["Change {0}", _editing.Slug])</h2>
+      <form class="mn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <label class="mud-input-label" for="mn-portal-slug">@L["Short name (letters, digits, hyphens)"]</label>
+        <input id="mn-portal-slug" class="mud-input-slot" dir="ltr" @bind="_form.Slug" disabled="@(_editing is not null)" maxlength="40" />
+        <label class="mud-input-label" for="mn-portal-name-ar">@L["Name (Arabic)"]</label>
+        <input id="mn-portal-name-ar" class="mud-input-slot" dir="rtl" @bind="_form.NameAr" maxlength="120" />
+        <label class="mud-input-label" for="mn-portal-name-en">@L["Name (English)"]</label>
+        <input id="mn-portal-name-en" class="mud-input-slot" dir="ltr" @bind="_form.NameEn" maxlength="120" />
+        <label class="mud-input-label" for="mn-portal-phone">@L["Business phone (shown with the listings)"]</label>
+        <input id="mn-portal-phone" class="mud-input-slot" dir="ltr" @bind="_form.Phone" maxlength="32" />
+        <label class="mud-input-label" for="mn-portal-website">@L["Website (https)"]</label>
+        <input id="mn-portal-website" class="mud-input-slot" dir="ltr" @bind="_form.Website" maxlength="300" />
+
+        <h3 class="mud-typography mud-typography-subtitle1">@L["How the agency is reached"]</h3>
+        @if (_locked)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["Switch the agency off to change how it is reached."]</p>
+        }
+        <label class="mud-input-label" for="mn-portal-base">@L["RESO address (https)"]</label>
+        <input id="mn-portal-base" class="mud-input-slot" dir="ltr" @bind="_form.BaseUrl" disabled="@_locked" maxlength="300" />
+        <label class="mud-input-label" for="mn-portal-remote">@L["Agency's tenant (X-Tenant), if it is another instance of this platform"]</label>
+        <input id="mn-portal-remote" class="mud-input-slot" dir="ltr" @bind="_form.RemoteTenant" disabled="@_locked" maxlength="64" />
+        <label class="mud-input-label" for="mn-portal-token">@L["Sign-in address (token endpoint), empty for an open feed"]</label>
+        <input id="mn-portal-token" class="mud-input-slot" dir="ltr" @bind="_form.TokenUrl" disabled="@_locked" maxlength="300" />
+        <label class="mud-input-label" for="mn-portal-client">@L["Client id"]</label>
+        <input id="mn-portal-client" class="mud-input-slot" dir="ltr" @bind="_form.ClientId" disabled="@_locked" maxlength="128" autocomplete="off" />
+        <label class="mud-input-label" for="mn-portal-secret">@(_editing is { HasSecret: true } ? L["Client secret (a secret is saved; leave empty to keep it)"] : L["Client secret"])</label>
+        <input id="mn-portal-secret" type="password" class="mud-input-slot" dir="ltr" @bind="_form.ClientSecret" autocomplete="new-password" />
+        <label class="mud-input-label" for="mn-portal-scope">@L["Scope (optional)"]</label>
+        <input id="mn-portal-scope" class="mud-input-slot" dir="ltr" @bind="_form.Scope" disabled="@_locked" maxlength="200" />
+        <label class="mud-input-label" for="mn-portal-agent">@L["User the imported listings belong to"]</label>
+        <input id="mn-portal-agent" class="mud-input-slot" dir="ltr" @bind="_form.ListAgentUserId" disabled="@_locked" maxlength="128" />
+        <label class="mud-input-label" for="mn-portal-currency">@L["Currency of records that do not say"]</label>
+        <input id="mn-portal-currency" class="mud-input-slot" dir="ltr" @bind="_form.DefaultCurrency" disabled="@_locked" maxlength="3" />
+        <label class="mud-input-label" for="mn-portal-interval">@L["Read every (minutes, 15 or more)"]</label>
+        <input id="mn-portal-interval" type="number" class="mud-input-slot" dir="ltr" @bind="_interval" min="15" max="10080" />
+
+        <div class="mn-row-actions">
+          <button type="submit" id="mn-portal-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" id="mn-portal-cancel" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="CancelForm">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_agencies is { Count: 0 })
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@(_showDeleted ? L["No deleted agency."] : L["No agency yet. Add one; it starts switched off."])</p>
+  }
+  else if (_agencies is not null)
+  {
+    @foreach (var a in _agencies)
+    {
+      <section class="mud-paper mud-elevation-2 mn-card" data-agency="@a.Slug">
+        <h2 class="mud-typography mud-typography-h6"><span dir="auto">@(Arabic ? a.NameAr : a.NameEn)</span> <span class="mn-muted" dir="ltr">@a.Slug · @HostOf(a.BaseUrl)</span></h2>
+        <p class="mud-typography mud-typography-body2">@StateText(a)</p>
+        @if (a.Problem is not null)
+        {
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Settings: {0}", a.Problem]</p>
+        }
+        @if (a.LastError is not null)
+        {
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Last error: {0}", a.LastError]</p>
+        }
+        <dl class="mn-facts">
+          <dt>@L["Every"]</dt><dd>@L["{0} minutes", a.IntervalMinutes]</dd>
+          <dt>@L["Last run"]</dt><dd dir="ltr">@Stamp(a.LastRunAt)</dd>
+          <dt>@L["Last run: created"]</dt><dd>@a.Created</dd>
+          <dt>@L["Last run: updated"]</dt><dd>@a.Updated</dd>
+          <dt>@L["Last run: skipped"]</dt><dd>@a.Skipped</dd>
+          <dt>@L["Listings from this agency"]</dt><dd>@a.Listings (@L["{0} taken down", a.TakenDown])</dd>
+          <dt>@L["Agreement"]</dt><dd dir="ltr">@(a.AgreementAt is null ? "–" : Stamp(a.AgreementAt) + " · " + a.AgreementVersion)</dd>
+          <dt>@L["Client secret"]</dt><dd>@(a.HasSecret ? L["Saved"] : L["None"])</dd>
+        </dl>
+
+        @if (_test is { } t && t.Id == a.Id)
+        {
+          <p class="mud-typography mud-typography-body2 @(t.Result.Ok ? "" : "mn-error")" role="status" id="mn-portal-test-result" dir="auto">@t.Result.Message</p>
+        }
+
+        @if (_enabling == a.Id)
+        {
+          <div class="mn-card" id="mn-portal-agreement">
+            <p class="mud-typography mud-typography-body2" dir="auto">@_agreementText</p>
+            <label class="mn-inline"><input id="mn-portal-agree" type="checkbox" @bind="_agree" /> @L["I confirm this agreement"]</label>
+            <div class="mn-row-actions">
+              <button type="button" id="mn-portal-enable-confirm" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => EnableAsync(a)" disabled="@(Busy || !_agree)">@L["Switch on"]</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _enabling = null">@L["Cancel"]</button>
+            </div>
+          </div>
+        }
+
+        <div class="mn-row-actions">
+          @if (a.Deleted)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" data-action="restore" @onclick="() => RestoreAsync(a)" disabled="@Busy">@L["Restore"]</button>
+          }
+          else
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" data-action="edit" @onclick="() => StartEdit(a)" disabled="@Busy">@L["Change"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" data-action="test" @onclick="() => TestAsync(a)" disabled="@Busy">@L["Test connection"]</button>
+            @if (a.Enabled)
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" data-action="disable" @onclick="() => DisableAsync(a)" disabled="@Busy">@L["Switch off"]</button>
+            }
+            else
+            {
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" data-action="enable" @onclick="() => StartEnableAsync(a)" disabled="@Busy">@L["Switch on"]</button>
+              @if (_deleting != a.Id)
+              {
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" data-action="delete" @onclick="() => _deleting = a.Id" disabled="@Busy">@L["Delete"]</button>
+              }
+              else
+              {
+                <span class="mud-typography mud-typography-body2">@L["Delete this agency? Its listings stay taken down."]</span>
+                <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" data-action="delete-confirm" @onclick="() => DeleteAsync(a)" disabled="@Busy">@L["Yes, delete"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _deleting = null">@L["Cancel"]</button>
+              }
+            }
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private sealed record TestOutcome(int Id, PortalAgencyTestResult Result);
+
+  private List<PortalAgencyDto>? _agencies;
+  private PortalAgencyDto? _editing;
+  private PortalAgencyInput? _form;
+  private int _interval = 60;
+  private bool _locked;
+  private bool _showDeleted;
+  private int? _enabling;
+  private int? _deleting;
+  private bool _agree;
+  private string _agreementText = "";
+  private TestOutcome? _test;
+
+  private static bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+  private static string Language => Arabic ? "ar" : "en";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _agencies = [.. await Api.ListPortalAgenciesAsync(_showDeleted)]);
+
+  private async Task ToggleDeletedAsync(ChangeEventArgs e)
+  {
+    _showDeleted = e.Value is true;
+    await LoadAsync();
+  }
+
+  private void StartAdd()
+  {
+    _editing = null;
+    _locked = false;
+    _interval = 60;
+    _form = new PortalAgencyInput { DefaultCurrency = "EGP", IntervalMinutes = 60 };
+  }
+
+  private void StartEdit(PortalAgencyDto a)
+  {
+    _editing = a;
+    _locked = a.Enabled;
+    _interval = a.IntervalMinutes;
+    _form = new PortalAgencyInput
+    {
+        Slug = a.Slug, NameAr = a.NameAr, NameEn = a.NameEn, Phone = a.Phone, Website = a.Website, BaseUrl = a.BaseUrl, RemoteTenant = a.RemoteTenant,
+        TokenUrl = a.TokenUrl, ClientId = a.ClientId, Scope = a.Scope, ListAgentUserId = a.ListAgentUserId, DefaultCurrency = a.DefaultCurrency, IntervalMinutes = a.IntervalMinutes
+    };
+  }
+
+  private void CancelForm() => _form = null;
+
+  private async Task SaveAsync()
+  {
+    if (_form is null) return;
+    _form.IntervalMinutes = _interval;
+    var editing = _editing;
+    await RunAsync(async () =>
+    {
+      if (editing is null) await Api.CreatePortalAgencyAsync(_form);
+      else await Api.UpdatePortalAgencyAsync(editing.Id, new PortalAgencyUpdate { Version = editing.Version, Input = _form });
+      _form = null;
+      await MudTail.ToastAsync(L["Saved."], "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task TestAsync(PortalAgencyDto a)
+  {
+    await RunAsync(async () => _test = new TestOutcome(a.Id, await Api.TestPortalAgencyAsync(a.Id)));
+  }
+
+  private async Task StartEnableAsync(PortalAgencyDto a)
+  {
+    _agree = false;
+    if (a.AgreementCurrent)
+    {
+      await EnableAsync(a);
+      return;
+    }
+    await RunAsync(async () =>
+    {
+      _agreementText = (await Api.GetPortalAgreementAsync(Language)).Text;
+      _enabling = a.Id;
+    });
+  }
+
+  private async Task EnableAsync(PortalAgencyDto a)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.SetPortalAgencyEnabledAsync(a.Id, new PortalAgencyEnabled { Version = a.Version, Enabled = true, AcceptAgreement = _agree });
+      _enabling = null;
+      await MudTail.ToastAsync(L["The agency is switched on. It is read from the start at the next run."], "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task DisableAsync(PortalAgencyDto a)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.SetPortalAgencyEnabledAsync(a.Id, new PortalAgencyEnabled { Version = a.Version, Enabled = false, AcceptAgreement = false });
+      await MudTail.ToastAsync(L["The agency is switched off and its listings are taken down."], "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task DeleteAsync(PortalAgencyDto a)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.DeletePortalAgencyAsync(a.Id, a.Version);
+      _deleting = null;
+    }, then: LoadAsync);
+  }
+
+  private async Task RestoreAsync(PortalAgencyDto a) =>
+      await RunAsync(async () => await Api.RestorePortalAgencyAsync(a.Id, a.Version), then: LoadAsync);
+
+  private static string HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Authority : "";
+
+  private static string Stamp(DateTimeOffset? at) => at is { } t ? t.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : "–";
+
+  private string StateText(PortalAgencyDto a) =>
+      a.Deleted ? L["Deleted"]
+    : a.Enabled ? (a.BackoffUntil is { } until ? L["On, waiting after failures until {0}", Stamp(until)] : a.LastRunAt is null ? L["On, no run yet"] : L["On"])
+    : a.TakeDownPending ? L["Off, taking its listings down"]
+    : L["Off"];
+}

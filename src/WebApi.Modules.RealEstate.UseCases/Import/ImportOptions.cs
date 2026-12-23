@@ -8,6 +8,13 @@ public sealed class ImportOptions
 {
     /// <summary>Sources by name (the name is stored with every imported listing, and shown as "Listed by ...").</summary>
     public Dictionary<string, ImportSourceOptions> Sources { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The host names an agency of the portal registry may be read from (<c>example.com</c>, or <c>*.example.com</c> for any subdomain). Empty: no registry
+    /// agency may be read at all. A page can enter an address, so this list, which only the host's configuration sets, is what keeps the importer from being
+    /// pointed anywhere.
+    /// </summary>
+    public List<string> AllowedHosts { get; set; } = [];
 }
 
 /// <summary>One RESO Web API this module reads listings from, for one tenant.</summary>
@@ -49,7 +56,10 @@ public sealed class ImportSourceOptions
     /// <summary>Allows a source that resolves to a private or loopback address (a source inside the same network, or a test). Off by default.</summary>
     public bool AllowPrivateAddresses { get; set; }
 
-    public TimeSpan Interval => TimeSpan.FromHours(Math.Clamp(IntervalHours, 1, 168));
+    /// <summary>Set for a registry agency (15 minutes to 7 days); replaces <see cref="IntervalHours"/> when given.</summary>
+    public int? IntervalMinutes { get; set; }
+
+    public TimeSpan Interval => IntervalMinutes is { } minutes ? TimeSpan.FromMinutes(Math.Clamp(minutes, 15, 7 * 24 * 60)) : TimeSpan.FromHours(Math.Clamp(IntervalHours, 1, 168));
 
     /// <summary>What is wrong with the settings, or null when they can be used.</summary>
     public string? Problem()
