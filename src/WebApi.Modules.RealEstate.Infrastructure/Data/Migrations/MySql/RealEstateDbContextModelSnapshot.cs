@@ -591,6 +591,53 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.ToTable("realestate_locations", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.OpenHouseAggregate.OpenHouse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OpenHouseKey")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndsAt");
+
+                    b.HasIndex("OpenHouseKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ListingId", "StartsAt");
+
+                    b.ToTable("realestate_open_houses", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Listing", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate.Location", null)
@@ -623,6 +670,17 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .WithMany()
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.OpenHouseAggregate.OpenHouse", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Listing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Listing", b =>

@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.OpenHouseAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data;
 
@@ -27,6 +28,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Lead> Leads => Set<Lead>();
     public DbSet<AgentProfile> AgentProfiles => Set<AgentProfile>();
+    public DbSet<OpenHouse> OpenHouses => Set<OpenHouse>();
     public DbSet<ReviewOccurrence> ReviewOccurrences => Set<ReviewOccurrence>();
     public DbSet<AppliedReviewCommand> AppliedReviewCommands => Set<AppliedReviewCommand>();
     public DbSet<Location> Locations => Set<Location>();

@@ -419,9 +419,15 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   withdraws and deletes it at once. The name is read from the agent's own account (never typed). The agency must be a unit they are a current member of, and
   its name is the unit's title in the language asked (else any). Both are copied into the entry when the agent agrees, because the feed is anonymous and
   cannot ask the identity service: if the account is renamed, the agent agrees again. The consent text and its time are kept with the entry.
-- **Not done (later parts of T6b):** the `OpenHouse` resource (there is no open-house record yet); partner sign-in (OAuth 2 client credentials; today it is
-  anonymous, as the public pages are); `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large
-  tenants has not been timed. A screen for agents to agree is not built (the API is). Not tried against RESO's own test tools or a real partner.
+- **`OpenHouse` (visiting times):** a listing's open houses are staff data first: `GET /listings/{id}/open-houses` (read), `POST` (`{ startsAt, endsAt, remarks }`)
+  and `DELETE /listings/{id}/open-houses/{openHouseId}` (write, on the listings the caller may change, as for media). An event ends after it starts, lasts at most
+  12 hours, is not over yet, is at most a year ahead, has a note of at most 300 characters, and a listing has at most 30 (delete old ones). The feed's `OpenHouse`
+  (`$top`, `$skip`, `$count` only) shows events that are not over, of listings on the market; `ListingKey` is the listing's public key, times are UTC. Nothing personal is
+  stored with an event. Past events stay until someone deletes them (they are not shown); there is no purge job and no edit (delete and add again).
+- **Not done (later parts of T6b):** partner sign-in (OAuth 2 client credentials; today it is anonymous, as the public pages are); `ListAgentKey` and
+  `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants has not been timed. Screens for agents (agreeing to be
+  listed, open houses) are not built (the API is). The feed's `Member`, `Office` and `OpenHouse` queries have only been run against substituted repositories,
+  not a real database. Not tried against RESO's own test tools or a real partner.
 
 ## Review workflow (phase T5c, R1: the module's side)
 

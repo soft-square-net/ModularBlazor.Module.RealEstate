@@ -45,7 +45,7 @@ public sealed class ResoRoutesTests
         Match(endpoints, "/reso/Office('0123')").ShouldNotBeNull();
         Match(endpoints, "/reso/Agent").ShouldBeNull();
         Match(endpoints, "/reso/$batch").ShouldNotBeNull();
-        endpoints.Count.ShouldBe(10);
+        endpoints.Count.ShouldBe(12);
         endpoints.ShouldAllBe(e => e.Metadata.Any(m => m is Microsoft.AspNetCore.Authorization.IAllowAnonymous));
     }
 }

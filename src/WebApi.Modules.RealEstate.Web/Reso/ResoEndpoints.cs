@@ -46,6 +46,8 @@ public static class ResoEndpoints
         reso.MapGet("/Office", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "Office", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Member({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Member({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Office({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Office({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/OpenHouse", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "OpenHouse", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/OpenHouse({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"OpenHouse({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Property({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Property({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
 
         reso.MapPost("/$batch", async (HttpContext http, ISender sender, CancellationToken ct) =>
@@ -114,7 +116,8 @@ public static class ResoEndpoints
                     new JsonObject { ["name"] = "Property", ["kind"] = "EntitySet", ["url"] = "Property" },
                     new JsonObject { ["name"] = "Lookup", ["kind"] = "EntitySet", ["url"] = "Lookup" },
                     new JsonObject { ["name"] = "Member", ["kind"] = "EntitySet", ["url"] = "Member" },
-                    new JsonObject { ["name"] = "Office", ["kind"] = "EntitySet", ["url"] = "Office" })
+                    new JsonObject { ["name"] = "Office", ["kind"] = "EntitySet", ["url"] = "Office" },
+                    new JsonObject { ["name"] = "OpenHouse", ["kind"] = "EntitySet", ["url"] = "OpenHouse" })
             });
 
         if (path == "$metadata") return new(200, Xml, ResoMetadata.Csdl());
@@ -149,15 +152,18 @@ public static class ResoEndpoints
             return Ok(body);
         }
 
-        if (path is "Member" or "Office")
+        if (path is "Member" or "Office" or "OpenHouse")
         {
             if (q.ContainsKey("$top") && Number("$top") is null) return ErrorReply(400, "$top must be a whole number.");
             if (q.ContainsKey("$skip") && Number("$skip") is null) return ErrorReply(400, "$skip must be a whole number.");
             var unsupported = q.Keys.FirstOrDefault(k => k.StartsWith('$') && k is not ("$top" or "$skip" or "$count"));
             if (unsupported is not null) return ErrorReply(400, $"{path} does not support {unsupported}.");
-            var result = path == "Member"
-                ? await sender.Send(new GetResoMembersQuery(Number("$top"), Number("$skip"), Counted()), ct)
-                : await sender.Send(new GetResoOfficesQuery(Number("$top"), Number("$skip"), Counted()), ct);
+            var result = path switch
+            {
+                "Member" => await sender.Send(new GetResoMembersQuery(Number("$top"), Number("$skip"), Counted()), ct),
+                "Office" => await sender.Send(new GetResoOfficesQuery(Number("$top"), Number("$skip"), Counted()), ct),
+                _ => await sender.Send(new GetResoOpenHousesQuery(Number("$top"), Number("$skip"), Counted()), ct)
+            };
             if (!result.IsSuccess) return Failed(result);
             var page = result.Value;
             var body = new JsonObject { ["@odata.context"] = $"{root}/$metadata#{path}" };
@@ -167,7 +173,7 @@ public static class ResoEndpoints
             return Ok(body);
         }
 
-        if ((path.StartsWith("Member(", StringComparison.Ordinal) || path.StartsWith("Office(", StringComparison.Ordinal)) && path.EndsWith(')'))
+        if ((path.StartsWith("Member(", StringComparison.Ordinal) || path.StartsWith("Office(", StringComparison.Ordinal) || path.StartsWith("OpenHouse(", StringComparison.Ordinal)) && path.EndsWith(')'))
         {
             var set = path[..path.IndexOf('(')];
             var text = path[(set.Length + 1)..^1].Trim('\'');
@@ -177,6 +183,11 @@ public static class ResoEndpoints
             {
                 if (!Guid.TryParse(text, out var memberKey)) return ErrorReply(404, "There is no such Member.");
                 result = await sender.Send(new GetResoMemberQuery(memberKey), ct);
+            }
+            else if (set == "OpenHouse")
+            {
+                if (!Guid.TryParse(text, out var houseKey)) return ErrorReply(404, "There is no such OpenHouse.");
+                result = await sender.Send(new GetResoOpenHouseQuery(houseKey), ct);
             }
             else result = await sender.Send(new GetResoOfficeQuery(text), ct);
             if (!result.IsSuccess) return Failed(result);

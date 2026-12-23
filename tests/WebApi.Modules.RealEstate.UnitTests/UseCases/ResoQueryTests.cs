@@ -156,8 +156,8 @@ public sealed class ResoQueryTests
         property.Element(edm + "Key")!.Element(edm + "PropertyRef")!.Attribute("Name")!.Value.ShouldBe("ListingKey");
         property.Elements(edm + "Property").Select(p => (string)p.Attribute("Name")!).ShouldBe(ResoModel.Property.Select(f => f.Name));
         property.Element(edm + "NavigationProperty")!.Attribute("Type")!.Value.ShouldBe("Collection(ModularBlazor.RealEstate.Media)");
-        doc.Descendants(edm + "EntitySet").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Lookup", "Member", "Office"]);
-        doc.Descendants(edm + "EntityType").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Media", "Lookup", "Member", "Office"]);
+        doc.Descendants(edm + "EntitySet").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Lookup", "Member", "Office", "OpenHouse"]);
+        doc.Descendants(edm + "EntityType").Select(e => (string)e.Attribute("Name")!).ShouldBe(["Property", "Media", "Lookup", "Member", "Office", "OpenHouse"]);
     }
 
     [Fact]
