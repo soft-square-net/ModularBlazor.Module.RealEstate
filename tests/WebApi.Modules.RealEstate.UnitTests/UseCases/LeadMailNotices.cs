@@ -82,6 +82,44 @@ public sealed class LeadMailNotices
         }
     }
 
+    private static Listing OnMarket(string agent = "agent-9") =>
+        Listing.Import(agent, ListingRules.Details() with { Title = "Villa in Sheikh Zayed" }, ListingStatus.Active, Now, null, null);
+
+    private static Lead Incoming(string? source = null, string? assignedTo = null)
+    {
+        var lead = Lead.Create(7, "agent-9", new LeadInput("Mona Visitor", "01001234567", "mona@example.com", "Is parking included?", "I agree", "en"), Now, 24, source);
+        if (assignedTo is not null && source is null) lead.Assign(assignedTo, "boss-1", Now);
+        return lead;
+    }
+
+    [Fact]
+    public void ANewLeadTellsTheListingsAgentOnlyWhenNewLeadMailIsOnAndHoldsNoVisitorData()
+    {
+        Mail(LeadMailMode.Assigned).LeadReceived(Incoming(), OnMarket());
+        Mail(LeadMailMode.Off).LeadReceived(Incoming(), OnMarket());
+        _sent.ShouldBeNull();
+
+        Mail(LeadMailMode.AssignedAndNew, "https://crm.example.com").LeadReceived(Incoming(), OnMarket("agent-9"));
+
+        _sent.ShouldNotBeNull();
+        _sent.UserIds.ShouldBe(["agent-9"]);
+        _sent.Kind.ShouldBe(LeadMail.NewKind);
+        _sent.Essential.ShouldBeFalse();
+        _sent.Problem().ShouldBeNull();
+        _sent.Content["en"].ButtonUrl.ShouldBe("https://crm.example.com/realestate/my-leads");
+        var everything = string.Join(" ", _sent.Content.Values.SelectMany(c => c.Paragraphs.Append(c.Subject)));
+        everything.ShouldContain("Villa in Sheikh Zayed");
+        foreach (var secret in new[] { "Mona", "01001234567", "mona@example.com", "parking" }) everything.ShouldNotContain(secret);
+    }
+
+    [Fact]
+    public void ALeadPassedOnToAnAgencySendsNoNewLeadMail()
+    {
+        Mail(LeadMailMode.AssignedAndNew).LeadReceived(Incoming(source: "agency:nile"), OnMarket());
+
+        _sent.ShouldBeNull();
+    }
+
     [Fact]
     public async Task AListingThatCannotBeReadIsNamedByItsNumberAndAssigningStillWorks()
     {

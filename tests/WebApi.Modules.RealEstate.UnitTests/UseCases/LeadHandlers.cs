@@ -29,7 +29,7 @@ public class LeadHandlers
         return access;
     }
 
-    private SubmitLeadHandler Submit() => new(_leads, _listings, LeadFormAndJob.NoAgencies(), _events, Options.Create(_settings), _clock);
+    private SubmitLeadHandler Submit() => new(_leads, _listings, LeadFormAndJob.NoAgencies(), _events, Options.Create(_settings), _clock, new LeadMail(_listings, Options.Create(_settings), _events));
 
     private Listing OnMarket()
     {

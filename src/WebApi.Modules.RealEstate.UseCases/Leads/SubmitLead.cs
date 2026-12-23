@@ -16,7 +16,7 @@ public sealed record SubmitLeadCommand(Guid ListingKey, string? Name, string? Ph
     string? ForwardedFrom = null, string? ForwardedConsent = null)
     : ICommand<Result<LeadReceipt>>;
 
-public sealed class SubmitLeadHandler(IRepository<Lead> leads, IReadRepository<Listing> listings, IReadRepository<PortalAgency> agencies, IIntegrationEvents events, IOptions<RealEstateOptions> options, TimeProvider clock)
+public sealed class SubmitLeadHandler(IRepository<Lead> leads, IReadRepository<Listing> listings, IReadRepository<PortalAgency> agencies, IIntegrationEvents events, IOptions<RealEstateOptions> options, TimeProvider clock, LeadMail mail)
     : ICommandHandler<SubmitLeadCommand, Result<LeadReceipt>>
 {
     public async ValueTask<Result<LeadReceipt>> Handle(SubmitLeadCommand command, CancellationToken ct)
@@ -48,6 +48,7 @@ public sealed class SubmitLeadHandler(IRepository<Lead> leads, IReadRepository<L
             new LeadInput(command.Name ?? "", command.Phone, command.Email, command.Message, route.Consent, language), now, months, route.SourceName, note, listing.UnitPath);
         await leads.AddAsync(lead, ct); // saved: the id exists now
         events.Publish(RealEstateEvents.LeadReceived, new LeadReceived(lead.Id, listing.Id, listing.ListAgentKey), RealEstateEvents.LeadSubject(lead.Id));
+        mail.LeadReceived(lead, listing); // before the save, so it commits with the lead
         await leads.SaveChangesAsync(ct);
         return new LeadReceipt(true);
     }
