@@ -380,6 +380,92 @@
         }
       }
     },
+    "/api/realestate/listings/{id}/review/submit": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Submit a draft listing for review. Its review workflow (if one is set up) asks the reviewers of its unit.",
+        "operationId": "RealEstate_SubmitListingForReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/listings/{id}/review/withdraw": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Take a listing back from review, to Draft. A running review is told and ends.",
+        "operationId": "RealEstate_WithdrawListingFromReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/listings/{id}/featured": {
       "put": {
         "tags": [
@@ -2518,6 +2604,18 @@
         "type": "object",
         "properties": {
           "deleted": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReviewRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
             "type": "integer",
             "format": "int32"
           }
