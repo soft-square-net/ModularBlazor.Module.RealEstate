@@ -30,3 +30,11 @@
 .mn-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin-block: 8px 16px; }
 .mn-facts dt { color: var(--mud-palette-text-secondary, inherit); }
 .mn-facts dd { margin: 0; }
+
+/* review (T5c R3): logical properties only */
+.mn-review { margin-block: .5rem 1rem; padding-inline: .75rem; padding-block: .5rem; border-inline-start: 3px solid var(--mud-palette-primary, #594ae2); background: var(--mud-palette-background-gray, #f5f5f5); }
+.mn-review-note { white-space: pre-wrap; margin-block-start: .25rem; }
+.mn-badge { display: inline-block; padding-inline: .5rem; padding-block: .1rem; border-radius: .75rem; font-size: .8rem; margin-inline-end: .5rem; }
+.mn-badge-review { background: var(--mud-palette-info, #2196f3); color: #fff; }
+.mn-badge-returned { background: var(--mud-palette-warning, #ff9800); color: #000; }
+.mn-badge-rejected { background: var(--mud-palette-error, #f44336); color: #fff; }

@@ -3499,6 +3499,18 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
         [System.Text.Json.Serialization.JsonPropertyName("unitPath")]
         public string? UnitPath { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("reviewLive")]
+        public bool? ReviewLive { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reviewNote")]
+        public string? ReviewNote { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reviewedBy")]
+        public string? ReviewedBy { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reviewedAt")]
+        public System.DateTimeOffset? ReviewedAt { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
