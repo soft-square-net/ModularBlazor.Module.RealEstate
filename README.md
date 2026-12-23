@@ -401,6 +401,7 @@ that are on the market (Active, Coming Soon) and only public fields: no owner, a
 |---|---|
 | `GET /listings?page=&pageSize=&lang=` | a page (up to 500) of `{ id, key, title, summary, text, cover, modifiedAt }`, oldest first so paging is stable, and the total |
 | `GET /listings/{id}?lang=` | the same entry for one listing; 404 when it is not on the market (a reader removes it from its index on 404) |
+| `GET /listings/{id}/card?lang=&base=&price=` | `{ id, title, html }`: one listing's card for a Content Designer post (a one-item list, the title a level-3 heading; `price=false` leaves the price out; `no-store`). **404** unless the listing is on the market (Active or Coming Soon), not hidden by the portal, and in the caller's tenant, so the page leaves the block out. Phase L1 of [the listing-card plan](docs/t10-listing-card-block-plan.md); the DynamicFields field and the Content Designer renderer are L2 and L3 |
 | `GET /widgets/{type}?lang=&base=&limit=&purpose=&city=&propertyType=` | an HTML fragment of cards: `featured` (promoted) or `latest`; `limit` 1 to 12 (default 4); `purpose` is `sale` or `rent`; an unknown type is 404 and no match is an empty fragment |
 
 The readers (the Seo, Widgets and Search PRs of phase T6) call these through the gateway. The module's own events (`realestate.listing-*.v1`)

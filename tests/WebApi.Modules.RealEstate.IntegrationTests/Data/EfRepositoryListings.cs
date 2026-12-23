@@ -282,7 +282,7 @@ public sealed class EfRepositoryListings : IDisposable
         var first = await AddAsync(Details(title: "الأول", remarks: "وصف عام"), status: ListingStatus.Active);
         var second = await AddAsync(Details(title: "Second", city: "Giza", purpose: ListingPurpose.ForRent), status: ListingStatus.ComingSoon);
         var draft = await AddAsync(Details(title: "Draft"));
-        await AddAsync(Details(title: "Other tenant"), tenant: "globex", status: ListingStatus.Active);
+        var other = await AddAsync(Details(title: "Other tenant"), tenant: "globex", status: ListingStatus.Active);
         await using (var context = _database.For("acme"))
         {
             var repo = new EfRepository<Listing>(context);
@@ -313,5 +313,21 @@ public sealed class EfRepositoryListings : IDisposable
         rent.Value.Html.ShouldNotContain($"/en/properties/{first.Id}");
         (await widget.Handle(new("latest", "en", null, 4, null, "Nowhere", null), Ct)).Value.Html.ShouldBe("");
         (await widget.Handle(new("script", "en", null, 4, null, null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+
+        // One listing's card for a post: on the market only, this tenant only, a level-3 title, and the price can be left out.
+        var card = new UseCases.Public.GetPublicListingCardHandler(repo2, new EfRepository<PortalAgency>(read));
+        var shown = await card.Handle(new(first.Id, "ar", "/ar/properties"), Ct);
+        shown.Value.Id.ShouldBe(first.Id);
+        shown.Value.Title.ShouldBe("الأول");
+        shown.Value.Html.ShouldContain($"<h3><a href=\"/ar/properties/{first.Id}\">الأول</a></h3>");
+        shown.Value.Html.ShouldNotContain("<h2");
+        var priced = (await card.Handle(new(second.Id, "en", "/en/properties"), Ct)).Value.Html;
+        var unpriced = (await card.Handle(new(second.Id, "en", "/en/properties", ShowPrice: false), Ct)).Value.Html;
+        priced.ShouldContain("EGP");
+        unpriced.ShouldNotContain("EGP");
+        unpriced.ShouldContain("Giza"); // the rest of the line stays
+        (await card.Handle(new(draft.Id, "en", null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await card.Handle(new(other.Id, "en", null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await card.Handle(new(999999, "en", null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
     }
 }
