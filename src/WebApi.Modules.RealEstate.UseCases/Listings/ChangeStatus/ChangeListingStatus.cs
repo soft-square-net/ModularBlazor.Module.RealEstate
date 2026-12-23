@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
@@ -13,7 +14,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.ChangeStat
 public sealed record ChangeListingStatusCommand(int Id, int Version, ListingStatus To, decimal? ClosePrice, bool MayPublish, DateTimeOffset? HoldUntil = null)
     : ICommand<Result<ListingDetailDto>>;
 
-public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IAccessScopes access, IIntegrationEvents events, IOptions<RealEstateOptions> options, TimeProvider clock)
     : ICommandHandler<ChangeListingStatusCommand, Result<ListingDetailDto>>
 {
     public async ValueTask<Result<ListingDetailDto>> Handle(ChangeListingStatusCommand command, CancellationToken ct)
@@ -28,6 +29,9 @@ public sealed class ChangeListingStatusHandler(IRepository<Listing> listings, IA
         if (listing.Version != command.Version)
             return Result<ListingDetailDto>.Conflict(ListingResults.StaleMessage(command.Id, listing.Version, command.Version));
 
+        // With review required, a draft or a listing in review goes public only through its review's decision.
+        if (options.Value.ReviewRequired && listing.Status is (ListingStatus.Draft or ListingStatus.InReview) && (ListingStatuses.IsPublishing(command.To) || command.To == ListingStatus.InReview))
+            return Result<ListingDetailDto>.Conflict("Listings must be reviewed: submit this one for review.");
         var from = listing.Status;
         listing.ChangeStatus(command.To, command.ClosePrice, clock.GetUtcNow(), command.HoldUntil);
         events.Publish(RealEstateEvents.ListingStatusChanged, new ListingStatusChanged(listing.Id, listing.Version, from.ToString(), listing.Status.ToString()),

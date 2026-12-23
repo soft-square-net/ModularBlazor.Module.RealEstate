@@ -171,6 +171,37 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.ToTable("leads", "realestate");
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.AppliedReviewCommand", b =>
+                {
+                    b.Property<string>("CommandId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Response")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("CommandId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("review_commands", "realestate");
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Listing", b =>
                 {
                     b.Property<int>("Id")
@@ -280,6 +311,21 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReviewRunId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("StateOrProvince")
                         .HasMaxLength(100)
@@ -412,6 +458,42 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.HasIndex("ListingId");
 
                     b.ToTable("price_changes", "realestate");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.ReviewOccurrence", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RunId")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("review_occurrences", "realestate");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate.Location", b =>

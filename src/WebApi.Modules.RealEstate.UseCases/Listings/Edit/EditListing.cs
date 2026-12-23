@@ -16,7 +16,7 @@ public sealed record EditListingCommand(int Id, int Version, ListingDetails Deta
 /// problems filter). It also publishes <see cref="RealEstateEvents.ListingChanged"/> in the same save, through the
 /// outbox: it is sent once that save commits, never when it fails.
 /// </summary>
-public sealed class EditListingHandler(IRepository<Listing> listings, IReadRepository<Location> locations, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+public sealed class EditListingHandler(IRepository<Listing> listings, IReadRepository<Location> locations, IAccessScopes access, IIntegrationEvents events, Review.IReviewAnnouncer announcer, TimeProvider clock)
     : ICommandHandler<EditListingCommand, Result<ListingDetailDto>>
 {
     public async ValueTask<Result<ListingDetailDto>> Handle(EditListingCommand command, CancellationToken ct)
@@ -33,6 +33,8 @@ public sealed class EditListingHandler(IRepository<Listing> listings, IReadRepos
             return Result<ListingDetailDto>.Invalid(new ValidationError(nameof(ListingDetails.LocationId), LocationResults.NotFoundMessage(place)));
 
         listing.Edit(command.Details, me, clock.GetUtcNow());
+        // Edited while a review run waits: tell it, so the reviewer is asked about what is there now.
+        if (listing.ReviewLive) announcer.Announce(listing, Review.ReviewWorkflow.Resubmitted);
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listing.Id, listing.Version, listing.Title), RealEstateEvents.ListingSubject(listing.Id));
         await listings.UpdateAsync(listing, ct);
         return ListingDetailDto.From(listing);

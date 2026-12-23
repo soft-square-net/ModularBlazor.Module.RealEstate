@@ -76,7 +76,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-1");
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns((Listing?)null);
 
-        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock).Handle(new EditListingCommand(9, 0, ListingRules.Details()), Ct);
+        var result = await new EditListingHandler(_listings, _places, _access, _events, Substitute.For<soft.square.net.WebApi.Modules.RealEstate.UseCases.Review.IReviewAnnouncer>(), _clock).Handle(new EditListingCommand(9, 0, ListingRules.Details()), Ct);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }
@@ -87,7 +87,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-1");
         Stored(edits: 2);
 
-        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock).Handle(new EditListingCommand(1, 1, ListingRules.Details()), Ct);
+        var result = await new EditListingHandler(_listings, _places, _access, _events, Substitute.For<soft.square.net.WebApi.Modules.RealEstate.UseCases.Review.IReviewAnnouncer>(), _clock).Handle(new EditListingCommand(1, 1, ListingRules.Details()), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         await _listings.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
@@ -99,7 +99,7 @@ public class ListingHandlers
         _access.UserId.Returns("agent-2");
         Stored();
 
-        var result = await new EditListingHandler(_listings, _places, _access, _events, _clock)
+        var result = await new EditListingHandler(_listings, _places, _access, _events, Substitute.For<soft.square.net.WebApi.Modules.RealEstate.UseCases.Review.IReviewAnnouncer>(), _clock)
             .Handle(new EditListingCommand(1, 0, ListingRules.Details(price: 2_000_000m)), Ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -115,7 +115,7 @@ public class ListingHandlers
     {
         Stored();
 
-        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, Microsoft.Extensions.Options.Options.Create(new RealEstateOptions()), _clock)
             .Handle(new ChangeListingStatusCommand(1, 0, ListingStatus.Active, null, MayPublish: false), Ct);
 
         result.Status.ShouldBe(ResultStatus.Forbidden);
@@ -127,7 +127,7 @@ public class ListingHandlers
     {
         Stored();
 
-        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, Microsoft.Extensions.Options.Options.Create(new RealEstateOptions()), _clock)
             .Handle(new ChangeListingStatusCommand(1, 0, ListingStatus.Active, null, MayPublish: true), Ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -142,7 +142,7 @@ public class ListingHandlers
         var listing = Stored();
         listing.ChangeStatus(ListingStatus.Active, null, _clock.Now);
 
-        var result = await new ChangeListingStatusHandler(_listings, _access, _events, _clock)
+        var result = await new ChangeListingStatusHandler(_listings, _access, _events, Microsoft.Extensions.Options.Options.Create(new RealEstateOptions()), _clock)
             .Handle(new ChangeListingStatusCommand(1, 1, ListingStatus.Withdrawn, null, MayPublish: false), Ct);
 
         result.IsSuccess.ShouldBeTrue();

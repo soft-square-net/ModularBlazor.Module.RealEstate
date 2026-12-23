@@ -49,7 +49,7 @@ public class ListingRights
         _access.ScopesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(grantedScopes);
     }
 
-    private EditListingHandler Edit() => new(_listings, Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate.Location>>(), _access, _events, _clock);
+    private EditListingHandler Edit() => new(_listings, Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate.Location>>(), _access, _events, Substitute.For<soft.square.net.WebApi.Modules.RealEstate.UseCases.Review.IReviewAnnouncer>(), _clock);
 
     [Fact]
     public void ThePathScopesTheUnitAndItsAncestors()

@@ -87,6 +87,72 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>The grant scopes of the listing: <c>unit:{id}</c> for its unit and every ancestor (a grant on a unit covers what is below it).</summary>
     public IReadOnlyList<string> Scopes => UnitPathRules.Scopes(UnitPath);
 
+    public const int RunIdMaxLength = 64;
+    public const int ReviewNoteMaxLength = 500;
+
+    /// <summary>
+    /// The workflow run (of the domain <c>realestate</c>) that reviews the listing, as the engine named it when the module confirmed
+    /// the <c>submitted</c> event. Commands of any other run are refused. It stays after the review ends, until a new submission clears it.
+    /// </summary>
+    public string? ReviewRunId { get; private set; }
+
+    /// <summary>The reason a reviewer gave when they returned or rejected the listing, or their note on approving it; null when none.</summary>
+    public string? ReviewNote { get; private set; }
+
+    /// <summary>The user who last decided the review.</summary>
+    public string? ReviewedBy { get; private set; }
+
+    public DateTimeOffset? ReviewedAt { get; private set; }
+
+    /// <summary>True while a review run owns the listing: it is in review and a run was confirmed. Then only the review's commands move it.</summary>
+    public bool ReviewLive => ReviewRunId is not null && Status == ListingStatus.InReview;
+
+    /// <summary>Stores the run the engine will use for this submission. The listing must be in review. Bookkeeping: the version stays.</summary>
+    public void AttachReviewRun(string runId)
+    {
+        if (Status != ListingStatus.InReview) throw new DomainException("Only a listing in review has a review run.");
+        if (string.IsNullOrWhiteSpace(runId) || runId.Length > RunIdMaxLength) throw new DomainException("A run id is 1 to 64 characters.");
+        ReviewRunId = runId;
+    }
+
+    /// <summary>
+    /// A reviewer's decision, for the review's commands only: <paramref name="to"/> is Active or Coming Soon (approved), Draft (returned)
+    /// or Canceled (rejected). It records who decided and why, then moves the listing.
+    /// </summary>
+    public void Decide(ListingStatus to, string by, string? note, DateTimeOffset now)
+    {
+        if (Status != ListingStatus.InReview) throw new DomainException($"A {Status} listing is not in review.");
+        if (to is not (ListingStatus.Active or ListingStatus.ComingSoon or ListingStatus.Draft or ListingStatus.Canceled))
+            throw new DomainException($"A review cannot move a listing to {to}.");
+        if (string.IsNullOrWhiteSpace(by) || by.Length > UserIdLength) throw new DomainException("A review decision needs the person who decided.");
+        var text = note?.Trim();
+        if (text?.Length > ReviewNoteMaxLength) throw new DomainException($"A review note is at most {ReviewNoteMaxLength} characters.");
+        ChangeStatus(to, null, now, null, byReview: true);
+        ReviewedBy = by;
+        ReviewNote = string.IsNullOrEmpty(text) ? null : text;
+        ReviewedAt = now;
+    }
+
+    /// <summary>
+    /// The agent submits a draft for review: it must belong to an agency unit (the reviewers are the unit's, then its parents') and be
+    /// complete, as a public listing is. Any earlier run is forgotten; the engine's run is stored when the module confirms the submission.
+    /// </summary>
+    public void SubmitForReview(DateTimeOffset now)
+    {
+        if (Status != ListingStatus.Draft) throw new DomainException($"Only a draft can be submitted for review; this one is {Status}.");
+        if (UnitId is null) throw new DomainException("A listing under review needs its agency unit: put it in a unit first.");
+        RequireComplete();
+        ChangeStatus(ListingStatus.InReview, null, now, null, byReview: true);
+        ReviewRunId = null;
+    }
+
+    /// <summary>The agent takes a listing back from review (to Draft). The run id stays (a later submission replaces it).</summary>
+    public void WithdrawFromReview(DateTimeOffset now)
+    {
+        if (Status != ListingStatus.InReview) throw new DomainException($"A {Status} listing is not in review.");
+        ChangeStatus(ListingStatus.Draft, null, now, null, byReview: true);
+    }
+
     /// <summary>
     /// Follows a moved unit: the stored path after the unit at <paramref name="oldPath"/> moved to <paramref name="newPath"/>. The
     /// version stays (nobody edited the listing), so an editor with the form open is not made to reload. True when it changed.
@@ -104,6 +170,8 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         if (Status is ListingStatus.Closed or ListingStatus.Canceled) throw new DomainException($"A {Status} listing cannot be changed.");
         var path = UnitPathRules.Require(unitId, unitPath);
         if (unitId == UnitId && path == UnitPath) return;
+        // The review run is bound to the listing's agency (its area): moving it away would strand the run.
+        if (ReviewLive) throw new DomainException("The listing is under review: withdraw it from review before moving it to another unit.");
         UnitId = unitId;
         UnitPath = path;
         Touch(now);
@@ -161,8 +229,9 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// Moves the listing to <paramref name="to"/> if the lifecycle allows it. Going public needs a complete listing;
     /// closing needs the price it closed at.
     /// </summary>
-    public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now, DateTimeOffset? holdUntil = null)
+    public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now, DateTimeOffset? holdUntil = null, bool byReview = false)
     {
+        if (ReviewLive && !byReview) throw new DomainException("The listing is under review: its reviewer decides, or withdraw it from review first.");
         if (!ListingStatuses.Next(Status).Contains(to))
             throw new DomainException($"A {Status} listing cannot become {to}.");
         if (ListingStatuses.IsPublishing(to))

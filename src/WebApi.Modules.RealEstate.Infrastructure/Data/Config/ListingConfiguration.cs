@@ -33,6 +33,10 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         listing.Property(l => l.ListAgentKey).HasMaxLength(Listing.UserIdLength);
         listing.Property(l => l.UnitPath).HasMaxLength(UnitPathRules.MaxLength);
         listing.Ignore(l => l.Scopes);
+        listing.Ignore(l => l.ReviewLive);
+        listing.Property(l => l.ReviewRunId).HasMaxLength(Listing.RunIdMaxLength);
+        listing.Property(l => l.ReviewNote).HasMaxLength(Listing.ReviewNoteMaxLength);
+        listing.Property(l => l.ReviewedBy).HasMaxLength(Listing.UserIdLength);
         listing.HasIndex(l => l.UnitId);
         listing.Property(l => l.Version).IsConcurrencyToken();
         listing.HasIndex(l => new { l.IsFeatured, l.Status });
@@ -86,5 +90,31 @@ public sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
         place.HasIndex(l => new { l.TenantId, l.Code }).IsUnique();
         place.HasIndex(l => l.ParentId);
         place.HasOne<Location>().WithMany().HasForeignKey(l => l.ParentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class ReviewOccurrenceConfiguration : IEntityTypeConfiguration<ReviewOccurrence>
+{
+    public void Configure(EntityTypeBuilder<ReviewOccurrence> occurrence)
+    {
+        occurrence.ToTable("review_occurrences");
+        occurrence.HasKey(o => o.Id);
+        occurrence.Property(o => o.Id).HasMaxLength(36);
+        occurrence.Property(o => o.Event).HasMaxLength(ReviewOccurrence.EventMaxLength);
+        // The run is set once by the confirm route; two confirmations at once cannot both win.
+        occurrence.Property(o => o.RunId).HasMaxLength(Listing.RunIdMaxLength).IsConcurrencyToken();
+        occurrence.HasIndex(o => o.ListingId);
+    }
+}
+
+public sealed class AppliedReviewCommandConfiguration : IEntityTypeConfiguration<AppliedReviewCommand>
+{
+    public void Configure(EntityTypeBuilder<AppliedReviewCommand> applied)
+    {
+        applied.ToTable("review_commands");
+        applied.HasKey(c => c.CommandId);
+        applied.Property(c => c.CommandId).HasMaxLength(64);
+        applied.Property(c => c.RequestHash).HasMaxLength(64);
+        applied.Property(c => c.Response).HasMaxLength(AppliedReviewCommand.ResponseMaxLength);
     }
 }

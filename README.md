@@ -407,3 +407,28 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   Organization units, so the data is not in this module, an agent's data is public only with consent, and there is no open-house record yet); `$batch`; partner sign-in
   (OAuth 2 client credentials; today it is anonymous, as the public pages are) and rate limits; `$expand` other than Media; a count
   with `$filter` on very large tenants has not been timed. Not tried against RESO's own test tools or a real partner.
+
+## Review workflow (phase T5c, R1: the module's side)
+
+A listing can be reviewed before it goes on the market, by a workflow in the domain `realestate` (Elsa decides the process; the listing keeps its state; the
+design is in `docs/t5c-review-workflow-plan.md`). This part is the module's side of the contract. The default workflow file and its lab run (R2), the screens
+(R3) and the docs (R4) follow.
+
+- **Events** (the module tells the engine): `submitted` (starts a run), `resubmitted` (the agent edited the listing while it waits) and `withdrawn`
+  (the agent took it back). The notice is saved with the change, in one transaction; the engine asks `POST /api/realestate/workflow/listings/{id}/{event}`
+  for the details, and the module answers only what it raised. A run is stored once per submission (`Listing.ReviewRunId`).
+- **Actions** (the engine asks the module to carry out a person's decision): `publish` (In Review to Active), `schedule` (to Coming Soon), `return` (to Draft,
+  reason required) and `reject` (to Canceled, reason required). Each is `POST /api/realestate/workflow/listings/{id}/{action}`; the platform's guard checks the
+  caller (the domain's service client holding `realestate.workflow.command`), the command id (a repeat gets the same answer), the run, the area and that the
+  decider holds `realestate.listing.review` now; the module then refuses the listing's own agent, a stale `expectedVersion` and a listing that is no longer in
+  review. The four were split out of a single "approve" so each outcome has one meaning.
+- **Approvers**: `POST .../{id}/approvers` answers the units of the listing, nearest first, and never its agent. Grant `realestate.listing.review` on the agency's unit.
+- **Area**: the root unit of the listing's unit (`default` when none; a listing needs its unit to be submitted).
+- **Endpoints for people**: `POST /api/realestate/listings/{id}/review/submit` and `.../review/withdraw` (permission `realestate.write`, with the version the caller read).
+- **While a run is live** (In Review with a stored run) only the review moves the listing: the status endpoint and unit changes are refused until the review decides
+  or the agent withdraws. With no run (no workflow set up) the manual rules work as before.
+- **`RealEstate:ReviewRequired`** (Host Modules page, default `false`): when on, a draft or a listing in review cannot go public, or to review, through the
+  status endpoint; it must be submitted and approved. Turn it on only after the domain's workflow is set up on the host.
+- **Host set-up** (never in this repo): `Workflows__Domains__realestate__ClientId` in the host, the client's secret in the identity service, and a grant of
+  `realestate.workflow.command` to that client for each tenant. Tests: `tests/WebApi.Modules.RealEstate.WorkflowTests` runs the platform's contract kit over the
+  real routes on a test server with SQLite; it has not been run against the real engine yet (R2).
