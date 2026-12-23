@@ -43,6 +43,33 @@ public static class PortalAgencySource
         return problem is null ? options : null;
     }
 
+    /// <summary>
+    /// The address an enquiry about the agency's listing is posted to: the module's public lead endpoint next to its RESO endpoint
+    /// (<c>…/api/realestate/reso</c> becomes <c>…/api/realestate/public/leads</c>). Null, with the reason, for an address that does not end in <c>/reso</c> (an
+    /// agency that is not another instance of this module cannot be sent an enquiry) or that is not on the allow-list.
+    /// </summary>
+    public static Uri? LeadsUrl(PortalAgency agency, IEnumerable<string> allowedHosts, out string? problem)
+    {
+        problem = null;
+        if (!Uri.TryCreate(agency.BaseUrl, UriKind.Absolute, out var root) || root.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(root.Query))
+        {
+            problem = "The agency's address is not an https address.";
+            return null;
+        }
+        if (!HostAllowList.Allows(agency.BaseUrl, allowedHosts))
+        {
+            problem = "The agency's address is not on this host's list of allowed hosts (RealEstate:Import:AllowedHosts).";
+            return null;
+        }
+        var path = root.AbsolutePath.TrimEnd('/');
+        if (!path.EndsWith("/reso", StringComparison.OrdinalIgnoreCase))
+        {
+            problem = "Enquiries can only be passed to an agency whose address ends in /reso (another instance of this module).";
+            return null;
+        }
+        return new UriBuilder(root) { Path = path[..^"/reso".Length] + "/public/leads", Query = "" }.Uri;
+    }
+
     /// <summary>What is wrong with the settings, or null: the importer's own rules, plus the host allow-list for the address and the token address.</summary>
     public static string? ProblemOf(ImportSourceOptions options, IEnumerable<string> allowedHosts)
     {

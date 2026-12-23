@@ -14,7 +14,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Public;
 /// </summary>
 public sealed record PostPublicFormCommand(string? Lang, string? Folder, string? Path, IReadOnlyDictionary<string, string>? Fields) : ICommand<Result<PublicPage>>;
 
-public sealed class PostPublicFormHandler(IReadRepository<Listing> listings, ISender sender, IOptions<RealEstateOptions> options) : ICommandHandler<PostPublicFormCommand, Result<PublicPage>>
+public sealed class PostPublicFormHandler(IReadRepository<Listing> listings, IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency> agencies, ISender sender, IOptions<RealEstateOptions> options) : ICommandHandler<PostPublicFormCommand, Result<PublicPage>>
 {
     public async ValueTask<Result<PublicPage>> Handle(PostPublicFormCommand c, CancellationToken ct)
     {
@@ -33,10 +33,11 @@ public sealed class PostPublicFormHandler(IReadRepository<Listing> listings, ISe
         if (!Guid.TryParse(F("listing"), out var key) || key != listing.ListingKey) return Result.NotFound();
 
         var canonical = "/" + id.ToString(CultureInfo.InvariantCulture);
+        var consent = (await LeadRoute.ForAsync(listing, lang, Math.Clamp(settings.LeadRetentionMonths, 1, 120), agencies, ct)).Consent;
         PublicPage Page(string title, string html, int status) =>
             new(title, null, html, canonical, null, null, NoIndex: true, [new PublicLink(listing.Title, canonical)], [], status);
         PublicPage FormAgain(string message, int status) => Page(listing.Title,
-            PublicHtml.LeadForm(lang, folder, listing, LeadConsent.For(lang, Math.Clamp(settings.LeadRetentionMonths, 1, 120)), settings.PrivacyUrl, fields, message), status);
+            PublicHtml.LeadForm(lang, folder, listing, consent, settings.PrivacyUrl, fields, message), status);
 
         SubmitLeadCommand command = new(listing.ListingKey, F("name"), F("phone"), F("email"), fields.TryGetValue("message", out var m) ? m.Trim() : null, lang,
             F("consent") == "on", F("website"));

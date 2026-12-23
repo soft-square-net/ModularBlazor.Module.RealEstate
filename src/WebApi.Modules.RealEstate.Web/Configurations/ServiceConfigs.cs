@@ -47,6 +47,9 @@ public static class ServiceConfigs
         services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.IResoSourceFactory, soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ResoSourceFactory>();
         services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportRunner>();
         services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportJob>();
+        services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.ILeadSink, soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.HttpLeadSink>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.LeadForwarder>();
+        services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.LeadForwardJob>();
 
         services.AddMediatorSourceGen();
         return services;

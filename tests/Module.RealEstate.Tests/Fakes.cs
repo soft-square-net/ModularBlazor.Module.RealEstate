@@ -79,6 +79,22 @@ public sealed class FakeApi : HttpMessageHandler
           "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:00:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 0 }
         """;
 
+    /// <summary>A lead that was passed on to an agency and whose contact details were erased after the agency accepted it.</summary>
+    private const string ForwardedLeadJson = """
+        { "id": 6, "listingId": 2, "agentKey": "agent-1", "status": 0, "name": "", "phone": null, "email": null, "message": null,
+          "consentText": "أوافق على أن يرسل هذا الموقع بياناتي إلى وكالة", "language": "ar", "consentAt": "2026-12-20T09:00:00Z", "note": null,
+          "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:05:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 2,
+          "sourceName": "agency:cairo", "forwardStatus": 2, "forwardAttempts": 1, "forwardedAt": "2026-12-20T09:05:00Z", "forwardError": null, "erasedAt": "2026-12-20T09:05:00Z" }
+        """;
+
+    /// <summary>A lead the agency refused: it keeps its contact details and can be tried again.</summary>
+    private const string FailedLeadJson = """
+        { "id": 7, "listingId": 2, "agentKey": "agent-1", "status": 0, "name": "منى أحمد", "phone": "+201001234567", "email": null, "message": "هل الشقة متاحة؟",
+          "consentText": "أوافق", "language": "ar", "consentAt": "2026-12-20T09:00:00Z", "note": null,
+          "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:00:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 3,
+          "sourceName": "agency:cairo", "forwardStatus": 3, "forwardAttempts": 1, "forwardedAt": null, "forwardError": "The agency no longer lists this property.", "erasedAt": null }
+        """;
+
     /// <summary>When true the fake says the signed-in user has agreed to be listed as an agent.</summary>
     public bool AgentListed { get; set; }
 
@@ -138,6 +154,9 @@ public sealed class FakeApi : HttpMessageHandler
             ? Json(Listings)
             : path.StartsWith("/api/realestate/leads?", StringComparison.Ordinal) ? Json("{ \"items\": [" + LeadJson + "], \"page\": 1, \"pageSize\": 20, \"total\": 1 }")
             : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Get ? Json(LeadJson)
+            : path == "/api/realestate/leads/6" && request.Method == HttpMethod.Get ? Json(ForwardedLeadJson)
+            : path == "/api/realestate/leads/7" && request.Method == HttpMethod.Get ? Json(FailedLeadJson)
+            : path == "/api/realestate/leads/7/forward?version=3" && request.Method == HttpMethod.Post ? Json(FailedLeadJson.Replace("\"forwardStatus\": 3", "\"forwardStatus\": 1").Replace("\"forwardAttempts\": 1", "\"forwardAttempts\": 0").Replace("\"forwardError\": \"The agency no longer lists this property.\"", "\"forwardError\": null").Replace("\"version\": 3", "\"version\": 4"))
             : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Put ? Json(LeadJson.Replace("\"status\": 0", "\"status\": 1").Replace("\"version\": 0", "\"version\": 1"))
             : path == "/api/realestate/leads/5?version=0" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path is "/api/realestate/listings/2" or "/api/realestate/listings/2/media" ? Json(Detail)

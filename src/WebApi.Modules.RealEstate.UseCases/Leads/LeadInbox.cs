@@ -49,6 +49,22 @@ public sealed class FollowLeadHandler(IRepository<Lead> leads, TimeProvider cloc
     }
 }
 
+/// <summary>Try to pass a lead on to its agency again (one that was not delivered), at the version the caller read.</summary>
+public sealed record RetryLeadForwardCommand(int Id, int Version) : ICommand<Result<LeadDto>>;
+
+public sealed class RetryLeadForwardHandler(IRepository<Lead> leads, TimeProvider clock) : ICommandHandler<RetryLeadForwardCommand, Result<LeadDto>>
+{
+    public async ValueTask<Result<LeadDto>> Handle(RetryLeadForwardCommand command, CancellationToken ct)
+    {
+        var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
+        if (lead is null) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (lead.Version != command.Version) return Result<LeadDto>.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
+        lead.RetryForward(clock.GetUtcNow());
+        await leads.UpdateAsync(lead, ct);
+        return LeadDto.From(lead);
+    }
+}
+
 /// <summary>Delete a lead (a visitor's request to erase their data): gone for good.</summary>
 public sealed record DeleteLeadCommand(int Id, int Version) : ICommand<Result>;
 

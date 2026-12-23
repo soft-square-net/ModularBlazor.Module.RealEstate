@@ -5,10 +5,12 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 /// <summary>An enquiry as the agency's inbox shows it (personal data: only for <c>realestate.leads</c>). <see cref="Version"/> goes back with a follow-up or a delete.</summary>
 public sealed record LeadDto(
     int Id, int ListingId, string AgentKey, LeadStatus Status, string Name, string? Phone, string? Email, string? Message,
-    string ConsentText, string Language, DateTimeOffset ConsentAt, string? Note, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset ExpiresAt, int Version)
+    string ConsentText, string Language, DateTimeOffset ConsentAt, string? Note, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset ExpiresAt, int Version,
+    string? SourceName = null, LeadForwardStatus ForwardStatus = LeadForwardStatus.None, int ForwardAttempts = 0, DateTimeOffset? ForwardedAt = null, string? ForwardError = null, DateTimeOffset? ErasedAt = null)
 {
     public static LeadDto From(Lead l) =>
-        new(l.Id, l.ListingId, l.AgentKey, l.Status, l.Name, l.Phone, l.Email, l.Message, l.ConsentText, l.Language, l.ConsentAt, l.Note, l.CreatedAt, l.UpdatedAt, l.ExpiresAt, l.Version);
+        new(l.Id, l.ListingId, l.AgentKey, l.Status, l.Name, l.Phone, l.Email, l.Message, l.ConsentText, l.Language, l.ConsentAt, l.Note, l.CreatedAt, l.UpdatedAt, l.ExpiresAt, l.Version,
+            l.SourceName, l.ForwardStatus, l.ForwardAttempts, l.ForwardedAt, l.ForwardError, l.ErasedAt);
 }
 
 /// <summary>One page of leads and the total across all pages.</summary>

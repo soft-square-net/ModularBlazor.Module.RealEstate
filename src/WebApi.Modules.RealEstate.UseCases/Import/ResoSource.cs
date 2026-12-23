@@ -179,7 +179,11 @@ public sealed class ResoHttpSource(HttpClient http, ImportSourceOptions options,
 /// </summary>
 public sealed class ResoSourceFactory(TimeProvider clock) : IResoSourceFactory
 {
-    public IResoSource Create(string name, ImportSourceOptions options)
+    public IResoSource Create(string name, ImportSourceOptions options) =>
+        new ResoHttpSource(new HttpClient(CreateHandler(options.AllowPrivateAddresses), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan }, options, clock);
+
+    /// <summary>The handler every outgoing call of the module uses: no redirects, no cookies, and only public addresses unless <paramref name="allowPrivate"/>.</summary>
+    public static SocketsHttpHandler CreateHandler(bool allowPrivate)
     {
         var handler = new SocketsHttpHandler
         {
@@ -189,7 +193,7 @@ public sealed class ResoSourceFactory(TimeProvider clock) : IResoSourceFactory
             ConnectCallback = async (context, ct) =>
             {
                 var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
-                var allowed = addresses.Where(a => options.AllowPrivateAddresses || AddressRules.IsPublic(a)).ToArray();
+                var allowed = addresses.Where(a => allowPrivate || AddressRules.IsPublic(a)).ToArray();
                 if (allowed.Length == 0) throw new HttpRequestException("the address is not a public one");
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                 try
@@ -200,6 +204,6 @@ public sealed class ResoSourceFactory(TimeProvider clock) : IResoSourceFactory
                 catch { socket.Dispose(); throw; }
             }
         };
-        return new ResoHttpSource(new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan }, options, clock);
+        return handler;
     }
 }

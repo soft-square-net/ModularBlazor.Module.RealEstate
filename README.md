@@ -610,3 +610,27 @@ carries `listedBy` (the agency's name in the requested language, otherwise null)
 be narrowed by source. Local listings are unchanged. Only business data is shown: never an agency's connection, secret or agreement.
 
 Not in P2: lead forwarding (P3), the possible-duplicates page and agency health overview (P4), copying pictures (P5, optional).
+
+## Multi-agency portal: lead forwarding (phase T8, P3)
+
+An enquiry about an **agency's listing** (one the portal got from a registered agency, `Listing.SourceName = "agency:<slug>"`) is passed on to that agency, and the
+portal then erases the visitor's contact details. Enquiries about the portal's own listings and about listings of T7 import sources work as before.
+
+- **Two-party consent.** For an agency's listing the form, `GET /public/lead-consent?listing=<key>` and the stored consent all use `LeadConsent.ForAgency`
+  (Arabic and English): the site passes the name, contact details and message to the named agency, the agency keeps them under its own privacy policy, this
+  site deletes its copy once the agency has received it and in any case after N months, and the visitor can ask to see or delete their data. `LeadRoute`
+  gives the one answer (text plus source) to the form, the page and the submit handler. **This text is a draft for counsel (Egypt, Law 151 of 2020), like the portal agreement.**
+- **Forwarding.** `LeadForwardJob` (first run 90 s after start, then every minute, per active tenant) runs `LeadForwarder`: for each due lead (at most 50 a pass)
+  it finds the agency, takes the agency's own listing key from the import row, and posts to the agency's `POST …/public/leads` (its RESO address with
+  `/reso` replaced; https, on `RealEstate:Import:AllowedHosts`, public addresses only, no redirects, 20 s). No token is sent: that endpoint is anonymous, and
+  the agency applies its own rate limit and spam rules. `X-Tenant` is the agency's remote tenant. The agency keeps the lead with a private note
+  "Forwarded from portal:<tenant>" and the consent text the portal showed (the sender's claim, never the agency's own consent record).
+- **Retries.** 2xx means accepted. 408, 429, 5xx and network errors are retried after 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h; after 8 attempts, or at once on
+  404/400/422/401/403/redirects, a switched-off or deleted agency, an address that is not allowed or does not end in `/reso`, or an unknown listing key, the lead is
+  **Not delivered** with the reason and **keeps its contact details**, so staff can answer the visitor themselves. Staff can press **Try again** on the lead
+  (`POST /leads/{id}/forward?version=`).
+- **Erase.** When the agency accepts, the portal erases name, phone, email, message and note and records `ErasedAt`; the consent text and time, the listing and
+  the status stay.
+- **Known limits.** There is no idempotency key: if the agency stored a lead but its answer was lost, the retry creates a second lead there. Two portal
+  instances on one database could send the same lead twice. A real agency, its live host and counsel's review of the text have not been tried.
+

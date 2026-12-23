@@ -18,6 +18,10 @@ public sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
         lead.Property(l => l.Language).HasMaxLength(Lead.LanguageMaxLength);
         lead.Property(l => l.Note).HasMaxLength(Lead.NoteMaxLength);
         lead.Property(l => l.AgentKey).HasMaxLength(Lead.UserIdLength);
+        lead.Property(l => l.SourceName).HasMaxLength(Lead.SourceNameMaxLength);
+        lead.Property(l => l.ForwardError).HasMaxLength(Lead.ForwardErrorMaxLength);
+        lead.Property(l => l.ForwardStatus).HasConversion<string>().HasMaxLength(16).HasDefaultValue(LeadForwardStatus.None);
+        lead.HasIndex(l => new { l.TenantId, l.ForwardStatus, l.NextForwardAt });
         lead.Property(l => l.Version).IsConcurrencyToken();
         // No foreign key to the listing: a lead outlives a deleted listing until its retention ends (or it is erased on request).
         lead.HasIndex(l => l.ListingId);

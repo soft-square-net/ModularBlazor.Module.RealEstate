@@ -38,8 +38,6 @@ public sealed class GetPublicPageHandler(IReadRepository<Listing> listings, IRea
     public static string SafeFolder(string? folder) =>
         folder is { Length: > 1 and <= 200 } && folder[0] == '/' && folder[1] != '/' && folder.All(c => c > ' ' && c is not ('"' or '<' or '>' or '\\' or '?' or '#')) ? folder : "/properties";
 
-    private string LeadConsentText(string lang) => LeadConsent.For(lang, Math.Clamp(options?.Value.LeadRetentionMonths ?? 24, 1, 120));
-
     private async ValueTask<Result<PublicPage>> SearchAsync(string lang, string folder, string? query, int page, CancellationToken ct)
     {
         var form = SearchForm.Parse(query);
@@ -65,7 +63,9 @@ public sealed class GetPublicPageHandler(IReadRepository<Listing> listings, IRea
         var canonical = "/" + l.Id.ToString(CultureInfo.InvariantCulture);
         var agency = l.SourceName is null ? null
             : (await PublicAgencies.LoadAsync(agencies, lang, ct)).GetValueOrDefault(l.SourceName);
-        var form = options?.Value.LeadForm == true ? PublicHtml.LeadForm(lang, folder, l, LeadConsentText(lang), options.Value.PrivacyUrl, null, null) : null;
+        var form = options?.Value.LeadForm == true
+            ? PublicHtml.LeadForm(lang, folder, l, (await LeadRoute.ForAsync(l, lang, Math.Clamp(options.Value.LeadRetentionMonths, 1, 120), agencies, ct)).Consent, options.Value.PrivacyUrl, null, null)
+            : null;
         return new PublicPage(l.Title, PublicHtml.Describe(lang, l), PublicHtml.Detail(lang, folder, l, form, agency), canonical, null, null, NoIndex: false,
             [new PublicLink(l.Title, canonical)], [PublicHtml.JsonLd(lang, folder, l, agency)]);
     }

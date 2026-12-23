@@ -21,7 +21,7 @@ public class LeadHandlers
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private SubmitLeadHandler Submit() => new(_leads, _listings, _events, Options.Create(_settings), _clock);
+    private SubmitLeadHandler Submit() => new(_leads, _listings, LeadFormAndJob.NoAgencies(), _events, Options.Create(_settings), _clock);
 
     private Listing OnMarket()
     {
@@ -94,7 +94,7 @@ public class LeadHandlers
     [Fact]
     public async Task TheConsentTextFollowsTheLanguageAndSaysTheRetention()
     {
-        var handler = new GetLeadConsentHandler(Options.Create(new RealEstateOptions { LeadRetentionMonths = 18, PrivacyUrl = "/privacy" }));
+        var handler = new GetLeadConsentHandler(Options.Create(new RealEstateOptions { LeadRetentionMonths = 18, PrivacyUrl = "/privacy" }), _listings, LeadFormAndJob.NoAgencies());
 
         var en = (await handler.Handle(new GetLeadConsentQuery("en-US"), Ct)).Value;
         var ar = (await handler.Handle(new GetLeadConsentQuery("ar"), Ct)).Value;
