@@ -344,6 +344,8 @@ Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEsta
 
 Also not done: mail to the visitor.
 
+**Menu links follow the user's rights.** Listings and Locations show for `realestate.read`, Import sources for `realestate.import`, Portal agencies and Possible duplicates for `realestate.portal`, My public profile for `realestate.write`. "Leads" and "My leads" stay open to everyone signed in: a unit-level grant of `realestate.leads` or owning an assigned lead needs no tenant-wide right, which the menu cannot see (the API still answers 403/404 for itself). A host shows the change after the client module is uploaded again.
+
 ## Lifecycle and promotion (phase T5a)
 
 Time changes listings, so a job does it. `ListingLifecycleJob` (started with the module) runs for **every active tenant**, about 2 minutes
