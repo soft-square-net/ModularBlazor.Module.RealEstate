@@ -613,6 +613,117 @@
         }
       }
     },
+    "/api/realestate/listings/{id}/open-houses": {
+      "get": {
+        "tags": [
+          "Listings"
+        ],
+        "operationId": "RealEstate_ListOpenHouses",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenHouseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Add an open house: when it starts and ends, and a short note for visitors.",
+        "operationId": "RealEstate_AddOpenHouse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenHouseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenHouseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/listings/{id}/open-houses/{openHouseId}": {
+      "delete": {
+        "tags": [
+          "Listings"
+        ],
+        "operationId": "RealEstate_DeleteOpenHouse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "openHouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/realestate/leads": {
       "get": {
         "tags": [
@@ -2565,6 +2676,69 @@
           },
           "nameEn": {
             "type": "string"
+          }
+        }
+      },
+      "OpenHouseDto": {
+        "required": [
+          "id",
+          "listingId",
+          "openHouseKey",
+          "startsAt",
+          "endsAt",
+          "remarks"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listingId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openHouseKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remarks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OpenHouseRequest": {
+        "required": [
+          "startsAt",
+          "endsAt",
+          "remarks"
+        ],
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remarks": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
