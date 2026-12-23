@@ -1,6 +1,6 @@
 # T8: multi-agency portal (plan, for approval)
 
-Status: **plan only, nothing built.** Written 2026-12-23. You chose a multi-agency portal on 2026-12-22 (design note §11): each agency is a tenant with its
+Status: **plan only, nothing built; all eight questions answered as recommended on 2026-12-23 (section 7).** Written 2026-12-23. You chose a multi-agency portal on 2026-12-22 (design note §11): each agency is a tenant with its
 own listings, and a **portal tenant** shows all of them in one search. T6b gave every agency a RESO Web API and T7 gave a tenant the importer, so the
 pipe already exists. This plan covers what a portal still needs.
 
@@ -118,3 +118,18 @@ memory. Real agencies, real credentials and a live deployment are not touched: p
 6. **Q6 Freshness.** Poll only (plan, default 1 h, minimum 15 min), or also let an agency push "listing changed" to the portal later?
 7. **Q7 Duplicates.** Flag for staff only (plan), or hide the later one automatically?
 8. **Q8 Name.** What should the portal's public name and Arabic name be in the examples and defaults (placeholder "Portal" is used until you say)?
+
+## 7. Your answers (2026-12-23)
+
+All eight were answered as recommended:
+
+1. **Q1** Portal registry with a host allow-list (P1).
+2. **Q2** Forward the lead to the agency, then erase the contact details in the portal (P3). Counsel reviews the two-party consent text before it goes live.
+3. **Q3** The portal's own page is its canonical URL.
+4. **Q4** Keep hotlinking pictures; copying them stays an optional P5.
+5. **Q5** Always read through the agency's HTTP endpoint, even in one deployment.
+6. **Q6** Poll only, default 1 h, minimum 15 min; no agency push for now.
+7. **Q7** Duplicates are flagged for staff only.
+8. **Q8** The placeholder name "Portal" until you choose one.
+
+Next step: P1 (registry, allow-list, protected secrets, test connection, agreement record, take-down on switch-off), after you say "Merge #34" and "start P1".
