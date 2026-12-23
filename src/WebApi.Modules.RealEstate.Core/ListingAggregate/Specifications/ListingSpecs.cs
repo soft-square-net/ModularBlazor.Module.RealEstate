@@ -3,6 +3,12 @@ using System.Linq.Expressions;
 namespace soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
 /// <summary>One listing with its price history, tracked (for changing it).</summary>
+/// <summary>One listing by id, untracked and without its pictures or price history (for a title in a message).</summary>
+public sealed class ListingHeadSpec : SingleResultSpecification<Listing>
+{
+    public ListingHeadSpec(int id) => Query.Where(l => l.Id == id).AsNoTracking();
+}
+
 public sealed class ListingByIdSpec : SingleResultSpecification<Listing>
 {
     public ListingByIdSpec(int id) => Query.Where(l => l.Id == id).Include(l => l.PriceHistory).Include(l => l.Media);
