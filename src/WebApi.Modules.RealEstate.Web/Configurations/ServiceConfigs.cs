@@ -20,6 +20,14 @@ public static class ServiceConfigs
 
         // Services shared by several use cases go here (AddScoped<...>()); Mediator handlers need no registration.
 
+        // The review workflow: the platform's guards as they are, and the module's side of the contract.
+        services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowCommandGuard>();
+        services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowEventGuard>();
+        services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowApproversGuard>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.Web.Review.ListingWorkflowRecords>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.Web.Review.ReviewWorkflowService>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Review.IReviewAnnouncer, soft.square.net.WebApi.Modules.RealEstate.Web.Review.ReviewAnnouncer>();
+
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<ListingChangedLiveHandler>(RealEstateEvents.AnyListingEvent);
 

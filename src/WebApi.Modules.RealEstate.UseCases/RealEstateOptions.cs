@@ -24,6 +24,12 @@ public sealed class RealEstateOptions
     /// <summary>How often the job that releases ended holds, expires listings past their expiration date and ends promotions runs, in minutes (1 to 1440). 0 switches the job off.</summary>
     public int LifecycleIntervalMinutes { get; set; } = 15;
 
+    /// <summary>
+    /// A listing cannot be put on the market by hand from Draft or In Review: it must be submitted and approved by its review workflow.
+    /// Off by default. Turn it on only after the domain's workflow is set up on the host, or listings wait for a review nobody runs.
+    /// </summary>
+    public bool ReviewRequired { get; set; }
+
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }

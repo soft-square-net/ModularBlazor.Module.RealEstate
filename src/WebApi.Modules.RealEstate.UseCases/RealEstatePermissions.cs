@@ -11,11 +11,19 @@ public static class RealEstatePermissions
     public const string Publish = "realestate.publish";
     public const string Leads = "realestate.leads";
 
+    /// <summary>Decide the review of a listing of the unit (approve, return, reject). Granted per Organization unit.</summary>
+    public const string Review = "realestate.listing.review";
+
+    /// <summary>For the workflow identity of the domain <c>realestate</c> only: confirm this module's events and send it commands.</summary>
+    public const string WorkflowCommand = "realestate.workflow.command";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(Read, "Read and search listings."),
         new(Write, "Create, edit and delete listings, and change their status (except publishing)."),
         new(Publish, "Put a listing on the public site: make it Active or Coming Soon."),
-        new(Leads, "Read, follow up, export and delete the visitors' enquiries (personal data) of the agency.")
+        new(Leads, "Read, follow up, export and delete the visitors' enquiries (personal data) of the agency."),
+        new(Review, "Decide the review of listings: approve, return or reject. Grant it on the agency's unit."),
+        new(WorkflowCommand, "For the real estate workflow identity only: confirm listing events and send workflow commands.") { BlockedWhileActing = true }
     ];
 }

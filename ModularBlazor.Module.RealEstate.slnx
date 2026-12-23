@@ -11,5 +11,6 @@
     <Project Path="tests/WebApi.Modules.RealEstate.UnitTests/WebApi.Modules.RealEstate.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.RealEstate.IntegrationTests/WebApi.Modules.RealEstate.IntegrationTests.csproj" />
     <Project Path="tests/Module.RealEstate.Tests/Module.RealEstate.Tests.csproj" />
+    <Project Path="tests/WebApi.Modules.RealEstate.WorkflowTests/WebApi.Modules.RealEstate.WorkflowTests.csproj" />
   </Folder>
 </Solution>

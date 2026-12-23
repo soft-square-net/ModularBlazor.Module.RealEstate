@@ -25,6 +25,8 @@ public sealed class RealEstateRoutes : ICarterModule
         Listings.SetMedia.Map(listings);
         Listings.ChangeStatus.Map(listings);
         Listings.Publish.Map(listings);
+        Listings.SubmitForReview.Map(listings);
+        Listings.WithdrawFromReview.Map(listings);
         Listings.Promotion.Map(listings);
         Listings.SetUnit.Map(listings);
         Listings.Delete.Map(listings);
@@ -47,6 +49,7 @@ public sealed class RealEstateRoutes : ICarterModule
         Locations.SeedEgypt.Map(locations);
 
         Public.PublicEndpoints.Map(app.MapGroup("/public").WithTags("Public").AddEndpointFilter<RealEstateProblemsFilter>());
+        Review.ReviewEndpoints.Map(app.MapGroup("/workflow/listings"), app);
         Reso.ResoEndpoints.Map(app.MapGroup("/reso").WithTags("RESO Web API"));
     }
 }

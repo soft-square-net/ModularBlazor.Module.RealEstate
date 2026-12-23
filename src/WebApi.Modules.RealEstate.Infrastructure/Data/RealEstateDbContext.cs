@@ -25,6 +25,8 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<ReviewOccurrence> ReviewOccurrences => Set<ReviewOccurrence>();
+    public DbSet<AppliedReviewCommand> AppliedReviewCommands => Set<AppliedReviewCommand>();
     public DbSet<Location> Locations => Set<Location>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
