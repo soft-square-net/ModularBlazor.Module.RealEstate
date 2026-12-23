@@ -1,0 +1,159 @@
+@page "/realestate/agent"
+@inherits RealEstatePageBase
+@using System.Net.Http.Json
+
+@*
+  The signed-in agent's own listing as a public agent (GET/PUT/DELETE /api/realestate/agent-profile, needs realestate.write): nothing about
+  a person is published until they agree here. Agreeing shows the consent text (GET .../agent-profile/consent, in the page's language), and
+  what is kept is the name from their account, the agency they choose (one they belong to) and the time and wording they agreed to.
+  Withdrawing removes the entry from the public feed at once. The agency list comes from the Organization module when it is installed.
+*@
+
+<PageHeader Title="@L["My public profile"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Visitors and partner sites see you as an agent of a listing only if you agree here. Needs realestate.write."]
+    </p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (!_loaded)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+  }
+  else if (_profile is not null)
+  {
+    <section class="mud-paper mud-elevation-2 mn-card" id="mn-agent-listed">
+      <h2 class="mud-typography mud-typography-h6">@L["You are listed"]</h2>
+      <dl class="mn-facts">
+        <dt>@L["Name shown"]</dt><dd dir="auto">@_profile.DisplayName</dd>
+        <dt>@L["Agency shown"]</dt><dd dir="auto">@(string.IsNullOrWhiteSpace(_profile.OfficeName) ? L["None"] : _profile.OfficeName)</dd>
+        <dt>@L["You agreed"]</dt><dd dir="auto">@_profile.ConsentText <span class="mn-muted">(@When(_profile.ConsentAt))</span></dd>
+      </dl>
+      <div class="mn-row-actions">
+        @if (!_confirmWithdraw)
+        {
+          <button type="button" id="mn-agent-withdraw" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _confirmWithdraw = true" disabled="@Busy">@L["Stop being listed"]</button>
+        }
+        else
+        {
+          <span class="mud-typography mud-typography-body2">@L["Remove yourself from the public feed?"]</span>
+          <button type="button" id="mn-agent-withdraw-confirm" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" @onclick="WithdrawAsync" disabled="@Busy">@L["Yes, remove me"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _confirmWithdraw = false">@L["Cancel"]</button>
+        }
+      </div>
+    </section>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-2 mn-card" id="mn-agent-form">
+      <h2 class="mud-typography mud-typography-h6">@L["Be listed as an agent"]</h2>
+      <form class="mn-form" @onsubmit="PublishAsync" @onsubmit:preventDefault>
+        @if (_units.Count > 0)
+        {
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="mn-agent-office">@L["Agency to show"]</label>
+            <div class="mud-input-wrapper">
+              <select id="mn-agent-office" class="mud-input-slot" @bind="_office">
+                <option value="">@L["No agency"]</option>
+                @foreach (var unit in _units)
+                {
+                  <option value="@unit.Id.ToString("N")">@UnitText(unit)</option>
+                }
+              </select>
+            </div>
+          </div>
+        }
+        <p class="mud-typography mud-typography-body2" id="mn-agent-consent" dir="auto">@_consent</p>
+        <label class="mn-inline"><input id="mn-agent-agree" type="checkbox" @bind="_agree" /> @L["I agree"]</label>
+        <div class="mn-row-actions">
+          <button type="submit" id="mn-agent-publish" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || !_agree)">@L["Agree and be listed"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record UnitOption(Guid Id, string Path, string NameEn, string NameAr, bool InTenant);
+
+  private AgentProfileDto? _profile;
+  private bool _loaded;
+  private bool _confirmWithdraw;
+  private bool _agree;
+  private string _consent = "";
+  private string _office = "";
+  private List<UnitOption> _units = [];
+
+  private static string Language => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "ar" : "en";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      try { _profile = await Api.GetMyAgentProfileAsync(); }
+      catch (RealEstateApiException ex) when (ex.StatusCode == 404) { _profile = null; } // not listed: the answer, not a failure
+      if (_profile is null)
+      {
+        _consent = (await Api.GetAgentConsentAsync(Language)).Text;
+        await LoadUnitsAsync();
+      }
+      _loaded = true;
+    });
+    _loaded = true;
+  }
+
+  // Organization is optional: without it (or without the right to read it) the agency choice is simply not offered.
+  private async Task LoadUnitsAsync()
+  {
+    try
+    {
+      var found = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<UnitOption>>("api/organization/local/units");
+      _units = [.. (found ?? []).Where(u => u.InTenant)];
+    }
+    catch (AccessTokenNotAvailableException ex) { ex.Redirect(); }
+    catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException or TaskCanceledException) { _units = []; }
+  }
+
+  private static string UnitText(UnitOption unit)
+  {
+    var arabic = Language == "ar";
+    var name = arabic ? (string.IsNullOrWhiteSpace(unit.NameAr) ? unit.NameEn : unit.NameAr) : (string.IsNullOrWhiteSpace(unit.NameEn) ? unit.NameAr : unit.NameEn);
+    var depth = unit.Path.Count(c => c == '/') - 1;
+    return new string('–', Math.Max(0, depth)) + (depth > 0 ? " " : "") + name;
+  }
+
+  private async Task PublishAsync()
+  {
+    if (!_agree) return;
+    var office = _office == "" ? (Guid?)null : _units.FirstOrDefault(u => u.Id.ToString("N") == _office)?.Id;
+    await RunAsync(async () =>
+    {
+      _profile = await Api.PublishAgentProfileAsync(new AgentProfileRequest { OfficeUnitId = office, Consent = true, Language = Language });
+      await MudTail.ToastAsync(L["You are listed as an agent."], "success");
+    });
+  }
+
+  private async Task WithdrawAsync()
+  {
+    await RunAsync(async () =>
+    {
+      await Api.WithdrawAgentProfileAsync();
+      _profile = null;
+      _agree = false;
+      _confirmWithdraw = false;
+      await MudTail.ToastAsync(L["You are no longer listed."], "success");
+    }, then: LoadAsync);
+  }
+}

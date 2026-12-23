@@ -1,0 +1,94 @@
+@inherits RealEstatePageBase
+
+@*
+  The open houses of one listing (GET/POST /api/realestate/listings/{id}/open-houses, DELETE .../{openHouseId}): the dates the public
+  sees and the RESO OpenHouse feed carries. Needs the right to read the listing to list and to write it to add or remove. The API
+  holds the rules (ends after it starts, at most 12 hours, not in the past, at most a year ahead, 30 per listing) and its message is shown.
+*@
+
+<h3 class="mud-typography mud-typography-subtitle1">@L["Open houses"]</h3>
+<p class="mud-typography mud-typography-body2 mn-muted">@L["Dates when visitors may come without an appointment. Past ones drop off the list by themselves."]</p>
+
+@if (Error is not null)
+{
+  <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+}
+
+@if (_items is not null && _items.Count > 0)
+{
+  <ul class="mn-openhouses">
+    @foreach (var house in _items)
+    {
+      var id = house.Id;
+      <li class="mn-openhouse-row">
+        <span dir="ltr">@When(house.StartsAt) → @house.EndsAt.ToLocalTime().ToString("HH:mm")</span>
+        <span class="mn-muted" dir="auto">@house.Remarks</span>
+        <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" aria-label="@L["Remove"]" @onclick="() => RemoveAsync(id)" disabled="@Busy">✕</button>
+      </li>
+    }
+  </ul>
+}
+else if (_items is not null)
+{
+  <p class="mud-typography mud-typography-body2 mn-muted">@L["No open houses yet."]</p>
+}
+
+<form class="mn-row-actions mn-openhouse-form" @onsubmit="AddAsync" @onsubmit:preventDefault>
+  <label class="mn-inline">@L["Starts"] <input id="mn-oh-start" class="mud-input-slot" dir="ltr" type="datetime-local" value="@_start" @onchange="e => _start = e.Value?.ToString() ?? string.Empty" /></label>
+  <label class="mn-inline">@L["Ends"] <input id="mn-oh-end" class="mud-input-slot" dir="ltr" type="datetime-local" value="@_end" @onchange="e => _end = e.Value?.ToString() ?? string.Empty" /></label>
+  <label class="mn-inline">@L["Remarks"] <input id="mn-oh-remarks" class="mud-input-slot" dir="auto" maxlength="300" @bind="_remarks" /></label>
+  <button type="submit" id="mn-oh-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Add open house"]</button>
+</form>
+
+@code {
+  [Parameter, EditorRequired] public int ListingId { get; set; }
+
+  private IReadOnlyList<OpenHouseDto>? _items;
+  private int _loadedFor;
+  private string _start = "";
+  private string _end = "";
+  private string _remarks = "";
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (_loadedFor == ListingId) return;
+    _loadedFor = ListingId;
+    _items = null;
+    _start = _end = _remarks = "";
+    await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _items = await Api.ListOpenHousesAsync(ListingId), toast: false);
+
+  // The browser's own time zone: the field has no zone, the API wants an instant.
+  private static DateTimeOffset? Parse(string text) =>
+    DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var local)
+      ? new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(local))
+      : null;
+
+  private async Task AddAsync()
+  {
+    if (Parse(_start) is not { } starts || Parse(_end) is not { } ends)
+    {
+      Error = L["Give both a start and an end."];
+      return;
+    }
+    var listing = ListingId;
+    await RunAsync(async () =>
+    {
+      await Api.AddOpenHouseAsync(listing, new OpenHouseRequest { StartsAt = starts, EndsAt = ends, Remarks = string.IsNullOrWhiteSpace(_remarks) ? null : _remarks.Trim() });
+      _start = _end = _remarks = "";
+      await MudTail.ToastAsync(L["Open house added."], "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task RemoveAsync(int openHouseId)
+  {
+    var listing = ListingId;
+    await RunAsync(async () =>
+    {
+      await Api.DeleteOpenHouseAsync(listing, openHouseId);
+      await MudTail.ToastAsync(L["Open house removed."], "success");
+    }, then: LoadAsync);
+  }
+}

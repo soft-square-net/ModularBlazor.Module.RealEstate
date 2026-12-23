@@ -329,6 +329,10 @@
           <button type="button" id="mn-save-media" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveMediaAsync" disabled="@Busy">@L["Save photos and files"]</button>
         </div>
       }
+      @if (_form.Id is int openHouseListing)
+      {
+        <OpenHouses ListingId="openHouseListing" />
+      }
       @if (_form.History.Count > 0)
       {
         <h3 class="mud-typography mud-typography-subtitle1">@L["Price history"]</h3>
