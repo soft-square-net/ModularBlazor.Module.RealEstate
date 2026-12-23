@@ -98,8 +98,8 @@ public static class ResoModel
         new("OnMarketDate", EdmKind.DateTimeOffset, nameof(Listing.OnMarketDate), l => Of(l.OnMarketDate)),
         new("ModificationTimestamp", EdmKind.DateTimeOffset, nameof(Listing.ModificationTimestamp), l => Of(l.ModificationTimestamp)),
         // The agent's own user id is never published: these are the feed's keys of the agent's profile, and only while the agent is listed.
-        new("ListAgentKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, queryable: false, readAgent: p => Of(p.MemberKey.ToString())),
-        new("ListOfficeKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, queryable: false, readAgent: p => p.OfficeUnitId is { } unit ? Of(ResoMembers.OfficeKey(unit)) : null)
+        new("ListAgentKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, readAgent: p => Of(p.MemberKey.ToString())),
+        new("ListOfficeKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, readAgent: p => p.OfficeUnitId is { } unit ? Of(ResoMembers.OfficeKey(unit)) : null)
     ];
 
     public static ResoField? Find(string name) => Property.FirstOrDefault(f => f.Name == name);

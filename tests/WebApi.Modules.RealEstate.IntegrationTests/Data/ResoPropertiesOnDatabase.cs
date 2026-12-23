@@ -60,6 +60,31 @@ public sealed class ResoPropertiesOnDatabase : IDisposable
     }
 
     [Fact]
+    public async Task ListingsCanBeFilteredByTheirAgentOrAgency()
+    {
+        var unit = Guid.NewGuid();
+        await AddAsync("one", 1m, "Cairo", 1, ListingStatus.Active);
+        await using (var context = _database.For("acme"))
+        {
+            var other = Listing.Create("agent-2", new ListingDetails("two", ListingPurpose.ForSale, "Residential", "Apartment", 2m, "EGP", Country: "EG", City: "Giza"), Now);
+            other.ChangeStatus(ListingStatus.Active, null, Now);
+            await new EfRepository<Listing>(context).AddAsync(other, Ct);
+            var profiles = new EfRepository<AgentProfile>(context);
+            await profiles.AddAsync(AgentProfile.Create("agent-1", "Mona", unit, "Nile Homes", "I agree", Now), Ct);
+            await profiles.AddAsync(AgentProfile.Create("agent-2", "Omar", unit, "Nile Homes", "I agree", Now), Ct);
+        }
+        Guid first;
+        await using (var read = _database.For("acme")) first = (await new EfRepository<AgentProfile>(read).ListAsync(Ct)).Single(p => p.UserId == "agent-1").MemberKey;
+
+        (await ListAsync(new ResoOptions(Filter: $"ListAgentKey eq '{first}'"))).Items.Count.ShouldBe(1);
+        (await ListAsync(new ResoOptions(Filter: $"ListAgentKey eq '{first}'", Select: "City"))).Items.Single()["City"]!.ToString().ShouldBe("Cairo");
+        (await ListAsync(new ResoOptions(Filter: $"ListOfficeKey eq '{unit:N}'", OrderBy: "City"))).Items.Count.ShouldBe(2);
+        (await ListAsync(new ResoOptions(Filter: $"ListAgentKey ne '{first}'", Select: "City"))).Items.Single()["City"]!.ToString().ShouldBe("Giza");
+        (await ListAsync(new ResoOptions(Filter: $"ListAgentKey eq '{Guid.NewGuid()}'"))).Items.ShouldBeEmpty();
+        (await ListAsync(new ResoOptions(Filter: $"ListOfficeKey eq '{Guid.NewGuid():N}'", Count: true))).Count.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task OnlyListingsOnTheMarketOfTheTenantAreServed()
     {
         await AddAsync("on", 1_000_000m, "Cairo", 2, ListingStatus.Active);
