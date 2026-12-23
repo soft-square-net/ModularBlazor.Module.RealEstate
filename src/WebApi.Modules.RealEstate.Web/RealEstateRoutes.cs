@@ -47,5 +47,6 @@ public sealed class RealEstateRoutes : ICarterModule
         Locations.SeedEgypt.Map(locations);
 
         Public.PublicEndpoints.Map(app.MapGroup("/public").WithTags("Public").AddEndpointFilter<RealEstateProblemsFilter>());
+        Reso.ResoEndpoints.Map(app.MapGroup("/reso").WithTags("RESO Web API"));
     }
 }

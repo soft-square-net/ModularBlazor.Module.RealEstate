@@ -114,6 +114,42 @@ public sealed class PublicFeedSpec : Specification<Listing>
             .OrderBy(l => l.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking();
 }
 
+/// <summary>
+/// The listings on the market a RESO Web API request asks for: the caller's filter (already read and checked, see the use cases'
+/// <c>ResoQueryReader</c>), their ordering and a window of rows, ending in the id so a page never repeats or skips a row. Untracked.
+/// With <paramref name="paged"/> false (to count) there is no ordering, no paging and no media.
+/// </summary>
+public sealed class ResoPropertiesSpec : Specification<Listing>
+{
+    public ResoPropertiesSpec(System.Linq.Expressions.Expression<Func<Listing, bool>>? filter,
+        IReadOnlyList<(System.Linq.Expressions.Expression<Func<Listing, object?>> Key, bool Descending)> order, int skip, int take, bool media, bool paged = true)
+    {
+        Query.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
+        if (filter is not null) Query.Where(filter);
+        if (paged)
+        {
+            if (media) Query.Include(l => l.Media);
+            IOrderedSpecificationBuilder<Listing>? ordered = null;
+            foreach (var (key, descending) in order)
+                ordered = ordered is null ? (descending ? Query.OrderByDescending(key) : Query.OrderBy(key)) : (descending ? ordered.ThenByDescending(key) : ordered.ThenBy(key));
+            if (ordered is null) Query.OrderBy(l => l.Id); else ordered.ThenBy(l => l.Id);
+            Query.Skip(skip).Take(take);
+        }
+        Query.AsNoTracking();
+    }
+}
+
+/// <summary>One listing on the market by its public key (RESO <c>ListingKey</c>), with its media when asked. Untracked.</summary>
+public sealed class ResoPropertyByKeySpec : SingleResultSpecification<Listing>
+{
+    public ResoPropertyByKeySpec(Guid key, bool media)
+    {
+        Query.Where(l => l.ListingKey == key && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
+        if (media) Query.Include(l => l.Media);
+        Query.AsNoTracking();
+    }
+}
+
 /// <summary>The few listings a widget shows: on the market, optionally only promoted ones, narrowed by purpose, city and type, newest first, with their photos.</summary>
 public sealed class PublicWidgetSpec : Specification<Listing>
 {

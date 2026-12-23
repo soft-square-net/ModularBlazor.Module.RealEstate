@@ -373,3 +373,33 @@ that are on the market (Active, Coming Soon) and only public fields: no owner, a
 
 The readers (the Seo, Widgets and Search PRs of phase T6) call these through the gateway. The module's own events (`realestate.listing-*.v1`)
 already tell Search when to re-read an entry.
+
+## RESO Web API (phase T6b, part 1)
+
+A **read-only subset** of the RESO Web API (OData v4) under `/api/realestate/reso`, so a portal or another system can pull the listings
+that are on the market with the Data Dictionary's names. It is **aligned with** RESO, **not certified** (open question Q11), and the
+Data Dictionary version it follows is 2.1 as far as the fields below go.
+
+| Address | What |
+|---|---|
+| `GET /reso` | The OData service document |
+| `GET /reso/$metadata` | The CSDL: `Property` (key `ListingKey`) and its `Media` |
+| `GET /reso/Property` | The listings on the market; page size 100 by default (the answer carries `@odata.nextLink`), 200 at most |
+| `GET /reso/Property('{ListingKey}')` | One listing on the market (404 for a draft, a sold or an unknown one) |
+
+- **Fields** (`ResoModel.Property`): `ListingKey`, `StandardStatus` (Active, Coming Soon), `ListPrice`, `OriginalListPrice`, `PropertyType`,
+  `PropertySubType`, `BedroomsTotal`, `BathroomsTotalInteger`, `LivingArea` (+ `LivingAreaUnits` = Square Meters), `YearBuilt`, `Furnished`,
+  `Country`, `StateOrProvince`, `City`, `UnparsedAddress`, `Latitude`, `Longitude`, `PublicRemarks`, `OnMarketDate`, `ModificationTimestamp`,
+  and this module's own `X_Purpose` (Sale or Rent) and `X_Currency`. They are the facts the public pages show; owner, agent, leads, price
+  history and organization units are not reachable.
+- **Query options:** `$filter` (`eq ne gt ge lt le`, `and or not`, parentheses, `contains startswith endswith`, `null`; text is compared as the
+  database compares it), `$orderby` (up to 5 parts; ends with the id so a page never repeats or skips a row), `$select` (the key is always
+  there), `$top` (0 to 200), `$skip` (up to 100000), `$count=true`, `$expand=Media` (photos, floor plans, brochures and tours as RESO `Media`
+  records with the public address only). An option this API cannot read (an unknown field, `$search`, `$apply`, a function not listed, a bad value)
+  is a 400 with an OData error body, never ignored. The filter is read by a small parser into an expression tree over the listed fields with the
+  caller's values as constants, so it is a database parameter and nothing else; a filter is at most 2000 characters, 200 tokens and 20 deep.
+- **Replication:** `$filter=ModificationTimestamp gt 2027-01-05T10:00:00Z&$orderby=ModificationTimestamp` works on SQL Server, PostgreSQL and
+  Oracle. SQLite cannot order by a date with an offset, so it cannot be used there (only the tests run on SQLite).
+- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies), `Lookup` and `OpenHouse` resources; `$batch`; partner sign-in
+  (OAuth 2 client credentials; today it is anonymous, as the public pages are) and rate limits; `$expand` other than Media; a count
+  with `$filter` on very large tenants has not been timed. Not tried against RESO's own test tools or a real partner.

@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.RealEstate.Infrastructure\WebApi.Modules.RealEstate.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.RealEstate.UseCases\WebApi.Modules.RealEstate.UseCases.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.RealEstate.Web\WebApi.Modules.RealEstate.Web.csproj" />
   </ItemGroup>
 
 </Project>
