@@ -159,5 +159,15 @@
   "Set unit": "تحديد الوحدة",
   "Rights granted on a unit cover the listings filed in it and in the units below it. Setting the unit needs the publishing right on the listing and on the unit.": "الصلاحيات الممنوحة على وحدة تشمل العقارات المسجّلة فيها وفي الوحدات التابعة لها. تحديد الوحدة يتطلب حق النشر على العقار وعلى الوحدة.",
   "Listing #{0} is no longer in a unit.": "العقار #{0} لم يعد في أي وحدة.",
-  "Listing #{0} is filed in {1}.": "تم تسجيل العقار #{0} في {1}."
+  "Listing #{0} is filed in {1}.": "تم تسجيل العقار #{0} في {1}.",
+  "Review": "المراجعة",
+  "In review": "قيد المراجعة",
+  "Waiting for the reviewers of the listing's unit (then of its parent unit). Editing it asks them again.": "بانتظار مراجعي وحدة الإعلان (ثم الوحدة الأم). تعديل الإعلان يعيد السؤال إليهم.",
+  "Withdraw from review": "سحب من المراجعة",
+  "Rejected": "مرفوض",
+  "Returned for changes": "أُعيد للتعديل",
+  "by {0}, {1}": "بواسطة {0}، {1}",
+  "Submit for review": "إرسال للمراجعة",
+  "Listing #{0} was submitted for review.": "أُرسل الإعلان #{0} للمراجعة.",
+  "Listing #{0} was taken back from review.": "سُحب الإعلان #{0} من المراجعة."
 }

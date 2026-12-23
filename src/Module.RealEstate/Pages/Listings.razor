@@ -70,6 +70,29 @@
       @if (_form.Id is not null)
       {
         <p class="mud-typography mud-typography-body2 mn-muted">@L["Status"]: <strong>@StatusText(_form.Status)</strong></p>
+        @if (_form.ReviewLive)
+        {
+          <section class="mn-review" aria-label="@L["Review"]">
+            <p class="mud-typography mud-typography-body2"><span class="mn-badge mn-badge-review">@L["In review"]</span>
+              @L["Waiting for the reviewers of the listing's unit (then of its parent unit). Editing it asks them again."]</p>
+            <div class="mn-row-actions">
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="WithdrawAsync" disabled="@Busy">@L["Withdraw from review"]</button>
+            </div>
+          </section>
+        }
+        else if (_form.ReviewNote is { Length: > 0 } || _form.ReviewedAt is not null)
+        {
+          <section class="mn-review" aria-label="@L["Review"]">
+            <p class="mud-typography mud-typography-body2">
+              <span class="mn-badge @(_form.Status == 10 ? "mn-badge-rejected" : "mn-badge-returned")">@(_form.Status == 10 ? L["Rejected"] : L["Returned for changes"])</span>
+              @if (_form.ReviewedAt is not null) { <span class="mn-muted">@L["by {0}, {1}", _form.ReviewedBy ?? "", When(_form.ReviewedAt)]</span> }
+            </p>
+            @if (_form.ReviewNote is { Length: > 0 })
+            {
+              <p class="mud-typography mud-typography-body2 mn-review-note" dir="auto">@_form.ReviewNote</p>
+            }
+          </section>
+        }
       }
       <form class="mn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="mud-input-control">
@@ -215,7 +238,11 @@
             {
               <label class="mn-inline">@L["Hold for (days)"] <input class="mud-input-slot" dir="ltr" type="number" min="0" max="90" style="inline-size:5rem" @bind="_holdDays" /></label>
             }
-            @foreach (var next in _form.NextStatuses)
+            @if (_form.Status == 0)
+            {
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SubmitForReviewAsync" disabled="@Busy">@L["Submit for review"]</button>
+            }
+            @foreach (var next in _form.ReviewLive ? [] : _form.NextStatuses)
             {
               var to = next;
               <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(to)" disabled="@Busy">@L["Move to {0}", StatusText(to)]</button>
@@ -343,6 +370,10 @@
     public int Version { get; init; }
     public int Status { get; init; }
     public IReadOnlyList<int> NextStatuses { get; init; } = [];
+    public bool ReviewLive { get; init; }
+    public string? ReviewNote { get; init; }
+    public string? ReviewedBy { get; init; }
+    public DateTimeOffset? ReviewedAt { get; init; }
     public IReadOnlyList<PriceChangeDto> History { get; init; } = [];
     public List<MediaRow> Media { get; init; } = [];
     public string Title { get; set; } = "";
@@ -551,7 +582,8 @@
 
   private static ListingForm ToForm(ListingDetailDto d) => new()
   {
-    Id = d.Id, Version = d.Version, Status = d.Status, NextStatuses = [.. d.NextStatuses], History = [.. d.PriceHistory],
+    Id = d.Id, Version = d.Version, Status = d.Status, NextStatuses = [.. d.NextStatuses],
+    ReviewLive = d.ReviewLive == true, ReviewNote = d.ReviewNote, ReviewedBy = d.ReviewedBy, ReviewedAt = d.ReviewedAt, History = [.. d.PriceHistory],
     Title = d.Title, Purpose = d.Purpose, PropertyType = d.PropertyType, PropertySubType = d.PropertySubType,
     ListPrice = d.ListPrice is { } p ? (decimal)p : null, Currency = d.Currency, BedroomsTotal = d.BedroomsTotal,
     BathroomsTotalInteger = d.BathroomsTotalInteger, LivingArea = d.LivingArea is { } a ? (decimal)a : null,
@@ -611,6 +643,30 @@
           });
       await MudTail.ToastAsync(L["Listing #{0} is now {1}.", id, StatusText(moved.Status)], "success");
       _form = ToForm(moved);
+    }, then: LoadAsync);
+  }
+
+  private async Task SubmitForReviewAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      var submitted = await Api.SubmitListingForReviewAsync(id, new ReviewRequest { Version = version });
+      await MudTail.ToastAsync(L["Listing #{0} was submitted for review.", id], "success");
+      _form = ToForm(submitted);
+    }, then: LoadAsync);
+  }
+
+  private async Task WithdrawAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var version = _form.Version;
+    await RunAsync(async () =>
+    {
+      var withdrawn = await Api.WithdrawListingFromReviewAsync(id, new ReviewRequest { Version = version });
+      await MudTail.ToastAsync(L["Listing #{0} was taken back from review.", id], "success");
+      _form = ToForm(withdrawn);
     }, then: LoadAsync);
   }
 

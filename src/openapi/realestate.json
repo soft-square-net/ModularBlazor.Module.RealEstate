@@ -1878,6 +1878,29 @@
               "null",
               "string"
             ]
+          },
+          "reviewLive": {
+            "type": "boolean",
+            "default": false
+          },
+          "reviewNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
