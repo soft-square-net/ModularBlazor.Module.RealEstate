@@ -309,7 +309,7 @@ see it. Leads are personal data, so the rules are strict and written down here.
   consent, honeypot and hourly cap are the same. The listing is named by its public key in the form as well as by the address, and the answer
   page is never cached and never indexed.
 
-Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
+Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:ResoRequireSignIn`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
 `RealEstate:LeadPurgeIntervalHours`.
 
 Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).
@@ -424,10 +424,22 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   12 hours, is not over yet, is at most a year ahead, has a note of at most 300 characters, and a listing has at most 30 (delete old ones). The feed's `OpenHouse`
   (`$top`, `$skip`, `$count` only) shows events that are not over, of listings on the market; `ListingKey` is the listing's public key, times are UTC. Nothing personal is
   stored with an event. Past events stay until someone deletes them (they are not shown); there is no purge job and no edit (delete and add again).
-- **Not done (later parts of T6b):** partner sign-in (OAuth 2 client credentials; today it is anonymous, as the public pages are); `ListAgentKey` and
-  `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants has not been timed. Screens for agents (agreeing to be
-  listed, open houses) are not built (the API is). The feed's `Member`, `Office` and `OpenHouse` queries have only been run against substituted repositories,
-  not a real database. Not tried against RESO's own test tools or a real partner.
+- **Partner sign-in (optional, off by default):** the feed is anonymous, like the public pages. A tenant that wants to know who reads it sets
+  `RealEstate:ResoRequireSignIn` to `true`; then every RESO route (and `$batch`) needs a signed-in caller who holds `realestate.reso`: an anonymous caller gets
+  `401` (with `WWW-Authenticate: Bearer`), a signed-in one without the right `403`. The right is for a partner's **service client** (OAuth 2 client credentials,
+  scope `api`), so to let a partner in:
+  1. Register a client for the partner in the identity service (`Identity:ServiceClients`, or the Identity admin pages) with its own secret; give the
+     secret to the partner by a private channel, never put it in a repository or a module setting.
+  2. In the tenant, grant that client id `realestate.reso`, tenant-wide (`POST /api/identity/grants` with `userId` set to the client id).
+  3. The partner asks the identity service's token endpoint for a token (`grant_type=client_credentials`, scope `api`) and sends it as `Authorization: Bearer …`
+     to `/api/realestate/reso/…`, naming the tenant the way every other call does.
+  The allowance (`RealEstate:ResoRequestsPerMinute`) is then counted per partner, not per address. Revoking the grant ends access at once (rights are cached
+  briefly). The right opens only what the public pages already show; it is not a way to read leads or owner data.
+- **Not done (later parts of T6b):** `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants
+  has not been timed. Screens for agents (agreeing to be listed, open houses) are not built (the API is). The feed's `Member`, `Office` and `OpenHouse` queries
+  have only been run against substituted repositories, not a real database. Partner sign-in is covered by tests on a test server with a substituted rights
+  check: it has not been tried with a real token from the identity service, so whether the host fills in the caller on these anonymous-marked routes is still
+  to be seen on a live host. Not tried against RESO's own test tools or a real partner.
 
 ## Review workflow (phase T5c, R1: the module's side)
 

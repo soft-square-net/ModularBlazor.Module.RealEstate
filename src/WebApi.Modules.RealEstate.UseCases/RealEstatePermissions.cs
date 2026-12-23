@@ -11,6 +11,9 @@ public static class RealEstatePermissions
     public const string Publish = "realestate.publish";
     public const string Leads = "realestate.leads";
 
+    /// <summary>Read the RESO Web API when <c>RealEstate:ResoRequireSignIn</c> is on. For a partner's service client; it reads only what the public pages show.</summary>
+    public const string Reso = "realestate.reso";
+
     /// <summary>Decide the review of a listing of the unit (approve, return, reject). Granted per Organization unit.</summary>
     public const string Review = "realestate.listing.review";
 
@@ -23,6 +26,7 @@ public static class RealEstatePermissions
         new(Write, "Create, edit and delete listings, and change their status (except publishing)."),
         new(Publish, "Put a listing on the public site: make it Active or Coming Soon."),
         new(Leads, "Read, follow up, export and delete the visitors' enquiries (personal data) of the agency."),
+        new(Reso, "Read the RESO feed (Property, Member, Office, OpenHouse, Lookup) when the tenant requires partners to sign in. Give it to a partner's service client."),
         new(Review, "Decide the review of listings: approve, return or reject. Grant it on the agency's unit."),
         new(WorkflowCommand, "For the real estate workflow identity only: confirm listing events and send workflow commands.") { BlockedWhileActing = true }
     ];

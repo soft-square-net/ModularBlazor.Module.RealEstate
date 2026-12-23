@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases.Reso;
 using soft.square.net.WebApi.Modules.RealEstate.Web.Reso;
@@ -18,14 +19,15 @@ public sealed class ResoLimitAndBatchTests : IAsyncDisposable
 {
     private readonly List<WebApplication> _apps = [];
 
-    private async Task<HttpClient> StartAsync(int perMinute, Mediator.ISender? sender = null)
+    private async Task<HttpClient> StartAsync(int perMinute, Mediator.ISender? sender = null, bool requireSignIn = false, IAccessScopes? access = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ResoRateLimiter>();
         builder.Services.AddSingleton(sender ?? Substitute.For<Mediator.ISender>());
-        builder.Services.AddSingleton(Options.Create(new RealEstateOptions { ResoRequestsPerMinute = perMinute }));
+        builder.Services.AddSingleton(Options.Create(new RealEstateOptions { ResoRequestsPerMinute = perMinute, ResoRequireSignIn = requireSignIn }));
+        if (access is not null) builder.Services.AddSingleton(access);
         var app = builder.Build();
         ResoEndpoints.Map(app.MapGroup("/reso"));
         await app.StartAsync();
@@ -124,6 +126,46 @@ public sealed class ResoLimitAndBatchTests : IAsyncDisposable
         body.GetProperty("@odata.count").GetInt32().ShouldBe(5);
         body.GetProperty("value")[0].GetProperty("MemberFullName").GetString().ShouldBe("Mona");
         body.GetProperty("@odata.nextLink").GetString()!.ShouldContain("$skip=1");
+    }
+
+    private static IAccessScopes Caller(string? id, bool mayRead)
+    {
+        var access = Substitute.For<IAccessScopes>();
+        access.UserId.Returns(id);
+        access.HasPermissionAsync(RealEstatePermissions.Reso, Arg.Any<CancellationToken>()).Returns(mayRead);
+        return access;
+    }
+
+    [Fact]
+    public async Task WithSignInRequiredAnAnonymousCallerGets401AndOneWithoutTheRightGets403()
+    {
+        var anonymous = await StartAsync(100, requireSignIn: true, access: Caller(null, false));
+        var refused = await anonymous.GetAsync("/reso/Lookup");
+        refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        refused.Headers.WwwAuthenticate.ToString().ShouldContain("Bearer");
+        (await anonymous.PostAsync("/reso/$batch", Batch(Get("1", "Lookup")))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var noRight = await StartAsync(100, requireSignIn: true, access: Caller("partner-1", false));
+        (await noRight.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task WithSignInRequiredAPartnerWithTheRightReadsAndTheAllowanceIsPerPartner()
+    {
+        var access = Caller("partner-1", true);
+        var client = await StartAsync(2, requireSignIn: true, access: access);
+
+        (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task WithoutTheSettingNobodyIsAskedToSignIn()
+    {
+        var client = await StartAsync(100, access: Caller(null, false));
+
+        (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     public async ValueTask DisposeAsync()
