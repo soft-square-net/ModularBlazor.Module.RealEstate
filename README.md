@@ -411,8 +411,8 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
 ## Review workflow (phase T5c, R1: the module's side)
 
 A listing can be reviewed before it goes on the market, by a workflow in the domain `realestate` (Elsa decides the process; the listing keeps its state; the
-design is in `docs/t5c-review-workflow-plan.md`). This part is the module's side of the contract. The default workflow file and its lab run (R2), the screens
-(R3) and the docs (R4) follow.
+design is in `docs/t5c-review-workflow-plan.md`). This part is the module's side of the contract; the default workflow is below, the screens are on the
+Listings page, and the set-up steps for a host are at the end of this section.
 
 - **Events** (the module tells the engine): `submitted` (starts a run), `resubmitted` (the agent edited the listing while it waits) and `withdrawn`
   (the agent took it back). The notice is saved with the change, in one transaction; the engine asks `POST /api/realestate/workflow/listings/{id}/{event}`
@@ -429,9 +429,8 @@ design is in `docs/t5c-review-workflow-plan.md`). This part is the module's side
   or the agent withdraws. With no run (no workflow set up) the manual rules work as before.
 - **`RealEstate:ReviewRequired`** (Host Modules page, default `false`): when on, a draft or a listing in review cannot go public, or to review, through the
   status endpoint; it must be submitted and approved. Turn it on only after the domain's workflow is set up on the host.
-- **Host set-up** (never in this repo): `Workflows__Domains__realestate__ClientId` in the host, the client's secret in the identity service, and a grant of
-  `realestate.workflow.command` to that client for each tenant. Tests: `tests/WebApi.Modules.RealEstate.WorkflowTests` runs the platform's contract kit over the
-  real routes on a test server with SQLite; it has not been run against the real engine yet (R2).
+- **Host set-up:** see "Setting up review on a host" below. Tests: `tests/WebApi.Modules.RealEstate.WorkflowTests` runs the platform's contract kit over the
+  real routes on a test server with SQLite.
 
 ### The default workflow (R2)
 
@@ -443,3 +442,32 @@ the new run replaces the old one when its start is confirmed. Titles and choices
 
 `DefaultWorkflowTests` checks the file against the declaration at build time. The file was also run on the real engine (PostgreSQL, the engine's own default-workflow import
 and Ask user), with a faked module: see `docs/lab/`. Not done: a run against the real module on a live host, with a person answering in My work.
+
+### The screens (R3)
+
+On the Listings page, open a listing: a draft has **Submit for review**; while a run is live the **In review** panel says the listing waits for the reviewers of its
+unit (then of the parent unit) and offers **Withdraw from review**, and the manual status buttons are hidden. After a decision the **Returned for changes** or
+**Rejected** panel shows the reason, who decided and when. The question itself (Approve and publish, Approve as Coming Soon, Not approved) is answered in the
+reviewer's **My work**, in Arabic or English. Not looked at in a browser yet.
+
+### Setting up review on a host
+
+Nothing here is committed to this repo: secrets and per-host settings stay in the host. Review stays off until step 5, and a tenant that does nothing is unchanged.
+
+1. **Install** the module like any module (zip the build output of `src/WebApi.Modules.RealEstate.Web`, upload it). Needs the Organization module, for units and the
+   approvers, and a host on a Platform release with the workflow-provider contracts (the `1.0.0-preview.26` SDK this repo builds against or later); upgrade the host
+   before the module.
+2. **Service clients.** In the identity service register the domain's client (`workflow-realestate`) and, if the host has none yet, the catalog reader. Host
+   configuration, on the hosts that run the engine and those that run this module: `Workflows:Domains:realestate:ClientId` and `:ClientSecret`,
+   `Workflows:CatalogReader:ClientId` and `:ClientSecret`; on the hosts that serve the catalog, `Workflows:CatalogClients:0`. The secret never goes into a file in a repo.
+3. **List the module for the engine.** A platform operator sets `Elsa:Providers:realestate = realestate` in the `elsa` module's settings and restarts the hosts that run
+   `elsa`. Until then the engine sends this module nothing. The engine then imports `realestate-listing-review` (version 1) into each tenant by itself.
+4. **Grants, in each tenant.** An administrator grants the `workflow-realestate` client `realestate.workflow.command`, and grants each agency's reviewers
+   `realestate.listing.review` **on the agency's Organization unit** (the approvers are found from the listing's unit upward). Agents need `realestate.write`.
+5. **Switch it on.** Submitting works as soon as steps 1 to 4 are done. To make it the only way to the market, turn on `RealEstate:ReviewRequired` (Host Modules page);
+   from then on a draft cannot go public through the status endpoint. A listing with no unit cannot be submitted, so file listings in a unit first.
+6. **Check it.** As an agent submit a draft; as a reviewer see the question in My work, answer it, and read the listing's panel and status. A run that did not start
+   usually means step 3 (the provider is not listed) or step 4 (the client lacks the command grant); the engine's logs say which.
+
+Changing the workflow means shipping a new version file (`listing-review.v2.json`) in the module; a released version never changes, and runs already started finish on
+the version they began with.
