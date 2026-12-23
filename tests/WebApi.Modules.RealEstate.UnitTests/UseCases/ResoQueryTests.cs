@@ -85,10 +85,32 @@ public sealed class ResoQueryTests
     [InlineData("City eq null null")]
     [InlineData("LivingAreaUnits eq 'x'")]            // worked out, not stored
     [InlineData("ListPrice gt null")]
+    [InlineData("ListAgentKey eq null")]
+    [InlineData("ListAgentKey gt '3f2504e0-4f89-11d3-9a0c-0305e82c3301'")]
+    [InlineData("ListAgentKey eq 'agent-1'")]               // the user id is not a key of the feed
+    [InlineData("contains(ListOfficeKey,'a')")]
+    [InlineData("ListAgentKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301' and ListOfficeKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301' and ListAgentKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301' and ListAgentKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301' and ListAgentKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301' and ListAgentKey eq '3f2504e0-4f89-11d3-9a0c-0305e82c3301'")]
     [InlineData("Furnished eq 'yes'")]
     [InlineData("BedroomsTotal eq 99999999999999999999")]
     public void AFilterTheApiCannotReadIsRefusedNotIgnored(string filter) =>
         Should.Throw<ResoQueryException>(() => ResoQueryReader.Read(new ResoOptions(Filter: filter)));
+
+    [Fact]
+    public void AnAgentOrAgencyFilterReadsTheUserIdsTheHandlerFilledIn()
+    {
+        var key = Guid.NewGuid();
+        var q = ResoQueryReader.Read(new ResoOptions(Filter: $"ListAgentKey eq '{key}' or ListOfficeKey ne '{key:N}'"));
+        q.AgentRefs!.Select(r => (r.Office, r.Key)).ShouldBe([(false, key), (true, key)]);
+        var filter = q.Filter!.Compile();
+        q.AgentRefs![0].UserIds = ["agent-1"];       // the first listing's agent is that profile
+        q.AgentRefs![1].UserIds = ["agent-9"];       // and nobody of the first listing is in the agency
+        filter(Listings[0]).ShouldBeTrue();
+        q.AgentRefs![0].UserIds = [];                 // a key nobody listed matches nothing
+        filter(Listings[0]).ShouldBeTrue();           // ne agency is still true for them
+        q.AgentRefs![1].UserIds = ["agent-1"];
+        filter(Listings[0]).ShouldBeFalse();
+        Should.Throw<ResoQueryException>(() => ResoQueryReader.Read(new ResoOptions(OrderBy: "ListAgentKey")));
+    }
 
     [Fact]
     public void AFilterThatIsTooLongOrTooNestedIsRefused()

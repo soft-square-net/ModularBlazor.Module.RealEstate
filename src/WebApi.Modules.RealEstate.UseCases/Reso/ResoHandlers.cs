@@ -33,6 +33,15 @@ public static class ResoWriter
         return (await profiles.ListAsync(new AgentProfilesByUsersSpec(users), ct)).ToDictionary(p => p.UserId);
     }
 
+    /// <summary>Fills in the user ids behind the agents and agencies a filter names, before the query runs.</summary>
+    public static async Task ResolveAgentRefsAsync(IReadRepository<AgentProfile> profiles, ResoQuery q, CancellationToken ct)
+    {
+        foreach (var reference in q.AgentRefs ?? [])
+            reference.UserIds = reference.Office
+                ? [.. (await profiles.ListAsync(new AgentProfilesByOfficeSpec(reference.Key), ct)).Select(p => p.UserId)]
+                : (await profiles.FirstOrDefaultAsync(new AgentProfileByKeySpec(reference.Key), ct)) is { } profile ? [profile.UserId] : [];
+    }
+
     public static (Expression<Func<Listing, object?>> Key, bool Descending) Key(ResoOrder o)
     {
         var p = Expression.Parameter(typeof(Listing), "l");
@@ -54,6 +63,7 @@ public sealed class GetResoPropertiesHandler(IReadRepository<Listing> listings, 
         try { q = ResoQueryReader.Read(request.Options); }
         catch (ResoQueryException e) { return Result<ResoPage>.Invalid(new ValidationError("query", e.Message)); }
 
+        await ResoWriter.ResolveAgentRefsAsync(profiles, q, ct);
         var serverPaged = request.Options.Top is null;
         var take = serverPaged ? q.Top + 1 : q.Top;
         var order = q.OrderBy.Select(ResoWriter.Key).ToList();

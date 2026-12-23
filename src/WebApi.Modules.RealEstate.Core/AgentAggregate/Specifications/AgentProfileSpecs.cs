@@ -28,6 +28,12 @@ public sealed class AgentProfilesByUsersSpec : Specification<AgentProfile>
     public AgentProfilesByUsersSpec(IReadOnlyCollection<string> userIds) => Query.Where(p => userIds.Contains(p.UserId)).AsNoTracking();
 }
 
+/// <summary>The profiles of everyone who named this agency (an Organization unit id), untracked.</summary>
+public sealed class AgentProfilesByOfficeSpec : Specification<AgentProfile>
+{
+    public AgentProfilesByOfficeSpec(Guid unit) => Query.Where(p => p.OfficeUnitId == unit).AsNoTracking();
+}
+
 /// <summary>Everyone who named an agency, in id order (to list the agencies; an agency is as many people as chose it).</summary>
 public sealed class AgentProfilesWithOfficeSpec : Specification<AgentProfile>
 {
