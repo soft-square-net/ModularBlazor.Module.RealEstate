@@ -70,7 +70,7 @@
         <dt>@L["Listing"]</dt><dd>#@_lead.ListingId</dd>
         <dt>@L["Received"]</dt><dd>@When(_lead.CreatedAt)</dd>
         <dt>@L["Kept until"]</dt><dd>@When(_lead.ExpiresAt)</dd>
-        <dt>@L["Consent given"]</dt><dd dir="auto">@_lead.ConsentText <span class="mn-muted">(@When(_lead.ConsentAt))</span></dd>
+        <dt>@L["Consent given"]</dt><dd dir="auto">@_lead.ConsentText <bdi dir="ltr" class="mn-muted mn-nowrap">(@When(_lead.ConsentAt))</bdi></dd>
       </dl>
       <form class="mn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="mud-input-control">
@@ -201,7 +201,7 @@
   {
     id = l.Id.ToString(),
     name = l.Name,
-    contact = l.ErasedAt is not null ? L["Erased (with the agency)"].Value : string.Join(" · ", new[] { l.Phone, l.Email }.Where(c => !string.IsNullOrEmpty(c))),
+    contact = l.ErasedAt is not null ? L["Erased (with the agency)"].Value : string.Join(" · ", new[] { l.Phone, l.Email }.Where(c => !string.IsNullOrEmpty(c)).Select(c => "\u2066" + c + "\u2069")),
     listing = "#" + l.ListingId,
     status = StatusText(l.Status),
     received = When(l.CreatedAt),
