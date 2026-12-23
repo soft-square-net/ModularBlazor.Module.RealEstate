@@ -42,15 +42,17 @@ public static class ResoMetadata
                 fields.Select(f => Prop(f.Name, Type(f.Kind), f.Name != key)));
         var member = Entity("Member", "MemberKey", ResoMembers.MemberFields);
         var office = Entity("Office", "OfficeKey", ResoMembers.OfficeFields);
+        var openHouse = Entity("OpenHouse", "OpenHouseKey", ResoOpenHouses.Fields);
         // Media is only reachable through Property?$expand=Media (contained), so it has no entity set of its own.
         var container = new XElement(Edm + "EntityContainer", new XAttribute("Name", "Default"),
             new XElement(Edm + "EntitySet", new XAttribute("Name", "Property"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Property")),
             new XElement(Edm + "EntitySet", new XAttribute("Name", "Lookup"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Lookup")),
             new XElement(Edm + "EntitySet", new XAttribute("Name", "Member"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Member")),
-            new XElement(Edm + "EntitySet", new XAttribute("Name", "Office"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Office")));
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Office"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Office")),
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "OpenHouse"), new XAttribute("EntityType", $"{ResoModel.Namespace}.OpenHouse")));
         var document = new XDocument(new XElement(Edmx + "Edmx", new XAttribute("Version", "4.0"),
             new XElement(Edmx + "DataServices",
-                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, lookup, member, office, container))));
+                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, lookup, member, office, openHouse, container))));
         return document.Declaration is null ? "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + document.ToString(SaveOptions.DisableFormatting) : document.ToString();
     }
 }
