@@ -38,7 +38,7 @@
           @foreach (var item in group.Items)
           {
             <li data-listing="@item.Id" class="mn-dup-item">
-              <strong dir="auto">@item.Title</strong>
+              <strong><bdi>@item.Title</bdi></strong>
               <span class="mn-muted" dir="ltr">@item.Agency · @item.City · @Num(item.Area) m² · @Num(item.Price) @item.Currency</span>
               @if (item.Hidden)
               {

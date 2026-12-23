@@ -54,8 +54,8 @@
       <h2 class="mud-typography mud-typography-h6">@L["Lead #{0}", _lead.Id]</h2>
       <dl class="mn-facts">
         <dt>@L["Name"]</dt><dd dir="auto">@_lead.Name</dd>
-        <dt>@L["Phone"]</dt><dd dir="ltr">@_lead.Phone</dd>
-        <dt>@L["Email"]</dt><dd dir="ltr">@_lead.Email</dd>
+        <dt>@L["Phone"]</dt><dd><bdi dir="ltr">@_lead.Phone</bdi></dd>
+        <dt>@L["Email"]</dt><dd><bdi dir="ltr">@_lead.Email</bdi></dd>
         <dt>@L["Message"]</dt><dd dir="auto">@_lead.Message</dd>
         @if (_lead.ErasedAt is not null)
         {
@@ -137,8 +137,8 @@
   private string ForwardText(LeadDto l) => l.ForwardStatus switch
   {
     ForwardDelivered => L["Delivered to the agency on {0}.", When(l.ForwardedAt ?? l.UpdatedAt)].Value,
-    ForwardFailed => L["Not delivered: {0}", l.ForwardError ?? ""].Value,
-    ForwardPending when l.ForwardAttempts > 0 => L["Waiting to be sent again (tried {0} times): {1}", l.ForwardAttempts, l.ForwardError ?? ""].Value,
+    ForwardFailed => L["Not delivered: {0}", (l.ForwardError is null ? "" : L[l.ForwardError].Value)].Value,
+    ForwardPending when l.ForwardAttempts > 0 => L["Waiting to be sent again (tried {0} times): {1}", l.ForwardAttempts, (l.ForwardError is null ? "" : L[l.ForwardError].Value)].Value,
     ForwardPending => L["Waiting to be sent to the agency."].Value,
     _ => "",
   };

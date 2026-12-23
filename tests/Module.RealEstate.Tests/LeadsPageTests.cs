@@ -38,7 +38,7 @@ public sealed class LeadsPageTests : RealEstateTestContext
 
         cut.Find(".mn-facts").TextContent.ShouldContain("أوافق على حفظ بياناتي");
         cut.FindAll(".mn-facts dd")[0].GetAttribute("dir").ShouldBe("auto");
-        cut.FindAll(".mn-facts dd")[1].GetAttribute("dir").ShouldBe("ltr"); // a phone number
+        cut.FindAll(".mn-facts dd")[1].QuerySelector("bdi")!.GetAttribute("dir").ShouldBe("ltr"); // a phone number
     }
 
     private IRenderedComponent<Leads> Opened(string id)
