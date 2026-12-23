@@ -41,7 +41,8 @@ public sealed class ResoRoutesTests
         Match(endpoints, "/reso/Lookup").ShouldNotBeNull();
         Match(endpoints, "/reso/Owner").ShouldBeNull();
         Match(endpoints, "/reso/Member").ShouldBeNull();
-        endpoints.Count.ShouldBe(5);
+        Match(endpoints, "/reso/$batch").ShouldNotBeNull();
+        endpoints.Count.ShouldBe(6);
         endpoints.ShouldAllBe(e => e.Metadata.Any(m => m is Microsoft.AspNetCore.Authorization.IAllowAnonymous));
     }
 }

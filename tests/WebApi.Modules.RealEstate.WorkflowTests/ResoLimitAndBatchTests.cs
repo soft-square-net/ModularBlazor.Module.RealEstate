@@ -1,0 +1,102 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Modules.RealEstate.UseCases;
+using soft.square.net.WebApi.Modules.RealEstate.Web.Reso;
+
+namespace soft.square.net.WebApi.Modules.RealEstate.WorkflowTests;
+
+/// <summary>The RESO routes' per-client allowance and the <c>$batch</c> route, on a test server (Lookup and $metadata need no database).</summary>
+public sealed class ResoLimitAndBatchTests : IAsyncDisposable
+{
+    private readonly List<WebApplication> _apps = [];
+
+    private async Task<HttpClient> StartAsync(int perMinute)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<ResoRateLimiter>();
+        builder.Services.AddSingleton(Substitute.For<Mediator.ISender>());
+        builder.Services.AddSingleton(Options.Create(new RealEstateOptions { ResoRequestsPerMinute = perMinute }));
+        var app = builder.Build();
+        ResoEndpoints.Map(app.MapGroup("/reso"));
+        await app.StartAsync();
+        _apps.Add(app);
+        return app.GetTestClient();
+    }
+
+    private static StringContent Batch(params string[] requests) =>
+        new($$"""{"requests":[{{string.Join(',', requests)}}]}""", Encoding.UTF8, "application/json");
+
+    private static string Get(string id, string url) => $$"""{"id":"{{id}}","method":"GET","url":"{{url}}"}""";
+
+    [Fact]
+    public async Task OverTheAllowanceTheAnswerIs429WithRetryAfterAndTheAllowanceIsPerClientAddressWindow()
+    {
+        var client = await StartAsync(perMinute: 3);
+
+        for (var i = 0; i < 3; i++) (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var refused = await client.GetAsync("/reso/Lookup");
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        refused.Headers.RetryAfter!.Delta!.Value.TotalSeconds.ShouldBeInRange(1, 60);
+        (await refused.Content.ReadAsStringAsync()).ShouldContain("Too many requests");
+    }
+
+    [Fact]
+    public async Task ZeroTurnsTheLimitOff()
+    {
+        var client = await StartAsync(perMinute: 0);
+        for (var i = 0; i < 20; i++) (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ABatchRunsEachGetAndAnswersInOrderWithItsOwnStatus()
+    {
+        var client = await StartAsync(perMinute: 100);
+
+        var response = await client.PostAsync("/reso/$batch", Batch(
+            Get("a", "Lookup?$top=1"), Get("b", "$metadata"), Get("c", "Property('not-a-key')"), Get("d", "Owner"),
+            """{"id":"e","method":"POST","url":"Lookup"}""", Get("f", "$batch")));
+        var answers = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("responses").EnumerateArray().ToList();
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        answers.Select(a => a.GetProperty("id").GetString()).ShouldBe(["a", "b", "c", "d", "e", "f"]);
+        answers.Select(a => a.GetProperty("status").GetInt32()).ShouldBe([200, 200, 404, 404, 405, 400]);
+        answers[0].GetProperty("body").GetProperty("value").GetArrayLength().ShouldBe(1);
+        answers[1].GetProperty("body").GetString()!.ShouldContain("EntityContainer");
+    }
+
+    [Fact]
+    public async Task ABatchIsRefusedWhenEmptyTooBigOrNotJson()
+    {
+        var client = await StartAsync(perMinute: 100);
+
+        (await client.PostAsync("/reso/$batch", Batch())).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var eleven = Enumerable.Range(1, ResoEndpoints.MaxBatchRequests + 1).Select(i => Get(i.ToString(), "Lookup")).ToArray();
+        (await client.PostAsync("/reso/$batch", Batch(eleven))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsync("/reso/$batch", new StringContent("nope", Encoding.UTF8, "application/json"))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task EveryRequestInABatchCountsAgainstTheAllowance()
+    {
+        var client = await StartAsync(perMinute: 5);
+
+        (await client.PostAsync("/reso/$batch", Batch(Get("1", "Lookup"), Get("2", "Lookup"), Get("3", "Lookup")))).StatusCode.ShouldBe(HttpStatusCode.OK); // 3 of 5
+        (await client.PostAsync("/reso/$batch", Batch(Get("1", "Lookup"), Get("2", "Lookup"), Get("3", "Lookup")))).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests); // 6 > 5
+        (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK); // the refused batch took nothing
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var app in _apps) await app.DisposeAsync();
+    }
+}

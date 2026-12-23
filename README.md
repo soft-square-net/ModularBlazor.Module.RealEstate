@@ -309,7 +309,7 @@ see it. Leads are personal data, so the rules are strict and written down here.
   consent, honeypot and hourly cap are the same. The listing is named by its public key in the form as well as by the address, and the answer
   page is never cached and never indexed.
 
-Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
+Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
 `RealEstate:LeadPurgeIntervalHours`.
 
 Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).
@@ -403,9 +403,16 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
 - **Lookup (part 2):** `GET /Lookup` lists the fixed enumerations (`StandardStatus`, `X_Purpose`, `LivingAreaUnits`, `MediaCategory`) as RESO `Lookup` records
   (`LookupKey` = `Name:Value`, `LookupName`, `LookupValue`, `StandardLookupValue`). Only `$filter=LookupName eq '…'`, `$top`, `$skip` and `$count` are read; anything
   else is a 400. `PropertyType` and `PropertySubType` are free text here, so they have no lookups. The values are the same for every tenant.
-- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies) and `OpenHouse` resources (they need a decision: agents are users and offices are
-  Organization units, so the data is not in this module, an agent's data is public only with consent, and there is no open-house record yet); `$batch`; partner sign-in
-  (OAuth 2 client credentials; today it is anonymous, as the public pages are) and rate limits; `$expand` other than Media; a count
+- **Rate limit:** each client address may make `RealEstate:ResoRequestsPerMinute` requests a minute (default 120, `0` turns it off); over it the answer is
+  `429` with `Retry-After`. A fixed one-minute window held in the process, so with several instances each counts for itself; behind a gateway the host must read the
+  forwarded client address or every caller looks like the gateway. A shared limiter is a gateway job.
+- **`POST /reso/$batch`:** up to 10 GET requests in one call, in the OData JSON batch format:
+  `{"requests":[{"id":"1","method":"GET","url":"Property?$top=1"}]}` answers `{"responses":[{"id":"1","status":200,"headers":{...},"body":{...}}]}` in the same
+  order, each with its own status (`$metadata` comes back as text). Only GET, only urls relative to the service root, no batch inside a batch, a 64 KB body at most;
+  every request in it counts against the allowance. The multipart/mixed batch format is not supported.
+- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies) and `OpenHouse` resources (agents are users and offices are
+  Organization units, so the data is not in this module, an agent's data is public only with consent, and there is no open-house record yet); partner sign-in
+  (OAuth 2 client credentials; today it is anonymous, as the public pages are); `$expand` other than Media; a count
   with `$filter` on very large tenants has not been timed. Not tried against RESO's own test tools or a real partner.
 
 ## Review workflow (phase T5c, R1: the module's side)
