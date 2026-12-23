@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Components;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using soft.square.net.Module.RealEstate.Pages;
 
@@ -89,6 +90,39 @@ public sealed class LeadsPageTests : RealEstateTestContext
         cut.Find("#mn-lead-take").TextContent.Trim().ShouldBe("أخذه");
         cut.Find("#mn-lead-filter-assigned option[value=none]").TextContent.Trim().ShouldBe("بلا مسؤول");
     });
+
+    private IRenderedComponent<Leads> MyLeads()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/realestate/my-leads");
+        var cut = Render<Leads>();
+        cut.WaitForAssertion(() => cut.Find(".mn-pager span").TextContent.ShouldNotBeEmpty());
+        return cut;
+    }
+
+    [Fact]
+    public void My_leads_reads_the_callers_own_list_and_offers_no_export_purge_or_filter_by_assignee()
+    {
+        var cut = MyLeads();
+
+        Api.Calls.ShouldBe([("GET", "/api/realestate/leads/mine?page=1&pageSize=20")]);
+        cut.FindAll("#mn-copy-csv").ShouldBeEmpty();
+        cut.FindAll("#mn-purge").ShouldBeEmpty();
+        cut.FindAll("#mn-lead-filter-assigned").ShouldBeEmpty();
+        cut.Markup.ShouldContain("The enquiries that are yours");
+    }
+
+    [Fact]
+    public void An_own_lead_opens_for_follow_up_without_erasing_assigning_or_taking()
+    {
+        var cut = MyLeads();
+        cut.InvokeAsync(() => cut.FindComponent<MudTailDataTable>().Instance.OnRowClick.InvokeAsync("5"));
+        cut.WaitForAssertion(() => cut.Find("#mn-lead-status"));
+
+        cut.FindAll("#mn-erase").ShouldBeEmpty();
+        cut.FindAll("#mn-lead-assign").ShouldBeEmpty();
+        cut.FindAll("#mn-lead-take").ShouldBeEmpty();
+        cut.Find("#mn-lead-note").ShouldNotBeNull();
+    }
 
     private IRenderedComponent<Leads> Opened(string id)
     {

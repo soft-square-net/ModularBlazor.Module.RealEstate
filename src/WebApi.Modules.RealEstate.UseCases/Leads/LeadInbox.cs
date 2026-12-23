@@ -7,8 +7,14 @@ using soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 
-/// <summary>One page of the agency's leads, newest first, narrowed by status, listing or text (name, email, phone).</summary>
+/// <summary>
+/// One page of the leads the caller may see, newest first, narrowed by status, listing, assignee or text (name, email, phone). A tenant-wide grant of
+/// <c>realestate.leads</c> sees every lead; a grant on a unit, the leads of that unit and below; and everyone their own (see <see cref="LeadAccess"/>).
+/// </summary>
 public sealed record ListLeadsQuery(LeadFilter Filter, int Page = 1, int PageSize = 20) : IQuery<Result<LeadPage>>;
+
+/// <summary>One page of the caller's own leads: assigned to them, or assigned to nobody and about a listing of theirs. Needs no grant, only a signed-in user.</summary>
+public sealed record ListMyLeadsQuery(LeadFilter Filter, int Page = 1, int PageSize = 20) : IQuery<Result<LeadPage>>;
 
 public sealed class ListLeadsHandler(IReadRepository<Lead> leads, IOptions<RealEstateOptions> options, IAccessScopes access) : IQueryHandler<ListLeadsQuery, Result<LeadPage>>
 {
@@ -19,7 +25,22 @@ public sealed class ListLeadsHandler(IReadRepository<Lead> leads, IOptions<RealE
         var assigned = LeadAssignment.ResolveFilter(query.Filter.Assigned, access, out var assignedTo);
         if (!assigned.IsSuccess) return assigned.As<LeadPage>();
         var filter = query.Filter with { Text = query.Filter.Text is null ? null : ArabicDigits.Normalize(query.Filter.Text), Assigned = assignedTo };
-        var spec = new LeadsPageSpec(filter, query.Page, query.PageSize);
+        var spec = new LeadsPageSpec(filter, query.Page, query.PageSize, await LeadAccess.VisibilityAsync(access, ct));
+        var items = await leads.ListAsync(spec, ct);
+        var total = await leads.CountAsync(spec, ct);
+        return new LeadPage([.. items.Select(LeadDto.From)], query.Page, query.PageSize, total);
+    }
+}
+
+public sealed class ListMyLeadsHandler(IReadRepository<Lead> leads, IOptions<RealEstateOptions> options, IAccessScopes access) : IQueryHandler<ListMyLeadsQuery, Result<LeadPage>>
+{
+    public async ValueTask<Result<LeadPage>> Handle(ListMyLeadsQuery query, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 }) return Result<LeadPage>.Forbidden();
+        var paging = ListingResults.CheckPage(query.Page, query.PageSize, options.Value.MaxPageSize);
+        if (!paging.IsSuccess) return paging.As<LeadPage>();
+        var filter = query.Filter with { Text = query.Filter.Text is null ? null : ArabicDigits.Normalize(query.Filter.Text), Assigned = null };
+        var spec = new LeadsPageSpec(filter, query.Page, query.PageSize, LeadAccess.OwnOnly(access));
         var items = await leads.ListAsync(spec, ct);
         var total = await leads.CountAsync(spec, ct);
         return new LeadPage([.. items.Select(LeadDto.From)], query.Page, query.PageSize, total);
@@ -29,21 +50,23 @@ public sealed class ListLeadsHandler(IReadRepository<Lead> leads, IOptions<RealE
 /// <summary>One lead: also what the visitor gets when they ask to see their data.</summary>
 public sealed record GetLeadQuery(int Id) : IQuery<Result<LeadDto>>;
 
-public sealed class GetLeadHandler(IReadRepository<Lead> leads) : IQueryHandler<GetLeadQuery, Result<LeadDto>>
+public sealed class GetLeadHandler(IReadRepository<Lead> leads, IAccessScopes access) : IQueryHandler<GetLeadQuery, Result<LeadDto>>
 {
     public async ValueTask<Result<LeadDto>> Handle(GetLeadQuery query, CancellationToken ct) =>
-        await leads.FirstOrDefaultAsync(new LeadReadByIdSpec(query.Id), ct) is { } lead ? LeadDto.From(lead) : Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(query.Id));
+        await leads.FirstOrDefaultAsync(new LeadReadByIdSpec(query.Id), ct) is { } lead && await LeadAccess.MayWorkAsync(access, lead, ct)
+            ? LeadDto.From(lead)
+            : Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(query.Id)); // a lead the caller may not see is "not found"
 }
 
 /// <summary>Follow-up: set the status and the private note, at the version the caller read.</summary>
 public sealed record FollowLeadCommand(int Id, int Version, LeadStatus Status, string? Note) : ICommand<Result<LeadDto>>;
 
-public sealed class FollowLeadHandler(IRepository<Lead> leads, TimeProvider clock) : ICommandHandler<FollowLeadCommand, Result<LeadDto>>
+public sealed class FollowLeadHandler(IRepository<Lead> leads, TimeProvider clock, IAccessScopes access) : ICommandHandler<FollowLeadCommand, Result<LeadDto>>
 {
     public async ValueTask<Result<LeadDto>> Handle(FollowLeadCommand command, CancellationToken ct)
     {
         var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
-        if (lead is null) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (lead is null || !await LeadAccess.MayWorkAsync(access, lead, ct)) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
         if (lead.Version != command.Version) return Result<LeadDto>.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
         lead.Follow(command.Status, command.Note, clock.GetUtcNow());
         await leads.UpdateAsync(lead, ct);
@@ -54,12 +77,13 @@ public sealed class FollowLeadHandler(IRepository<Lead> leads, TimeProvider cloc
 /// <summary>Try to pass a lead on to its agency again (one that was not delivered), at the version the caller read.</summary>
 public sealed record RetryLeadForwardCommand(int Id, int Version) : ICommand<Result<LeadDto>>;
 
-public sealed class RetryLeadForwardHandler(IRepository<Lead> leads, TimeProvider clock) : ICommandHandler<RetryLeadForwardCommand, Result<LeadDto>>
+public sealed class RetryLeadForwardHandler(IRepository<Lead> leads, TimeProvider clock, IAccessScopes access) : ICommandHandler<RetryLeadForwardCommand, Result<LeadDto>>
 {
     public async ValueTask<Result<LeadDto>> Handle(RetryLeadForwardCommand command, CancellationToken ct)
     {
         var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
         if (lead is null) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (!await LeadAccess.MayAsync(access, RealEstatePermissions.Leads, lead, ct)) return Result<LeadDto>.Forbidden(LeadAccess.Refusal(RealEstatePermissions.Leads));
         if (lead.Version != command.Version) return Result<LeadDto>.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
         lead.RetryForward(clock.GetUtcNow());
         await leads.UpdateAsync(lead, ct);
@@ -70,12 +94,13 @@ public sealed class RetryLeadForwardHandler(IRepository<Lead> leads, TimeProvide
 /// <summary>Delete a lead (a visitor's request to erase their data): gone for good.</summary>
 public sealed record DeleteLeadCommand(int Id, int Version) : ICommand<Result>;
 
-public sealed class DeleteLeadHandler(IRepository<Lead> leads) : ICommandHandler<DeleteLeadCommand, Result>
+public sealed class DeleteLeadHandler(IRepository<Lead> leads, IAccessScopes access) : ICommandHandler<DeleteLeadCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteLeadCommand command, CancellationToken ct)
     {
         var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
         if (lead is null) return Result.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (!await LeadAccess.MayAsync(access, RealEstatePermissions.Leads, lead, ct)) return Result.Forbidden(LeadAccess.Refusal(RealEstatePermissions.Leads));
         if (lead.Version != command.Version) return Result.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
         await leads.DeleteAsync(lead, ct);
         return Result.NoContent();
@@ -110,7 +135,7 @@ public sealed class ExportLeadsHandler(IReadRepository<Lead> leads, IAccessScope
     {
         var assigned = LeadAssignment.ResolveFilter(query.Filter.Assigned, access, out var assignedTo);
         if (!assigned.IsSuccess) return assigned.As<string>();
-        var rows = await leads.ListAsync(new LeadsExportSpec(query.Filter with { Assigned = assignedTo }, ExportLeadsQuery.Max), ct);
+        var rows = await leads.ListAsync(new LeadsExportSpec(query.Filter with { Assigned = assignedTo }, ExportLeadsQuery.Max, await LeadAccess.VisibilityAsync(access, ct)), ct);
         var sb = new StringBuilder("\uFEFFid,listing,status,name,phone,email,message,language,consent_at,created_at,expires_at,note,assigned_user_id\r\n");
         foreach (var l in rows)
             sb.Append(string.Join(',', [

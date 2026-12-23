@@ -1,4 +1,5 @@
 @page "/realestate/leads"
+@page "/realestate/my-leads"
 @inherits RealEstatePageBase
 @using Microsoft.JSInterop
 @using soft.square.net.ModularBlazor.Abstractions.Users
@@ -13,12 +14,12 @@
   only here, never in events or public pages.
 *@
 
-<PageHeader Title="@L["Leads"]" />
+<PageHeader Title="@(Mine ? L["My leads"] : L["Leads"])" />
 
 <div class="mud-container mn-page">
   <header class="mn-header">
     <p class="mud-typography mud-typography-body1 mn-muted">
-      @L["Enquiries from visitors about your listings. This is personal data: needs realestate.leads."]
+      @(Mine ? L["The enquiries that are yours: handed to you, or about your own listings when nobody has them. This is personal data."] : L["Enquiries from visitors about your listings. This is personal data: needs realestate.leads."])
     </p>
     <form class="mn-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
       <div class="mud-input-control mn-inline">
@@ -39,19 +40,25 @@
           </select>
         </div>
       </div>
-      <div class="mud-input-control mn-inline">
-        <label class="mud-input-label" for="mn-lead-filter-assigned">@L["Assigned to"]</label>
-        <div class="mud-input-wrapper mud-input-wrapper--dense">
-          <select id="mn-lead-filter-assigned" class="mud-input-slot" @bind="_filterAssigned">
-            <option value="">@L["All"]</option>
-            <option value="me">@L["Mine"]</option>
-            <option value="none">@L["Unassigned"]</option>
-          </select>
+      @if (!Mine)
+      {
+        <div class="mud-input-control mn-inline">
+          <label class="mud-input-label" for="mn-lead-filter-assigned">@L["Assigned to"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <select id="mn-lead-filter-assigned" class="mud-input-slot" @bind="_filterAssigned">
+              <option value="">@L["All"]</option>
+              <option value="me">@L["Mine"]</option>
+              <option value="none">@L["Unassigned"]</option>
+            </select>
+          </div>
         </div>
-      </div>
+      }
       <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
-      <button type="button" id="mn-copy-csv" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CopyCsvAsync" disabled="@Busy">@L["Copy CSV"]</button>
-      <button type="button" id="mn-purge" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="PurgeAsync" disabled="@Busy">@L["Delete expired"]</button>
+      @if (!Mine)
+      {
+        <button type="button" id="mn-copy-csv" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CopyCsvAsync" disabled="@Busy">@L["Copy CSV"]</button>
+        <button type="button" id="mn-purge" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="PurgeAsync" disabled="@Busy">@L["Delete expired"]</button>
+      }
     </form>
   </header>
 
@@ -107,7 +114,7 @@
             <textarea id="mn-lead-note" class="mud-input-slot" dir="auto" rows="3" maxlength="1000" @bind="_note"></textarea>
           </div>
         </div>
-        @if (_lead.SourceName is null)
+        @if (_lead.SourceName is null && !Mine)
         {
           <div id="mn-lead-assign" class="mn-form">
             <UserField Label="@L["Assign to"]" @bind-Value="_assignTo" />
@@ -127,11 +134,12 @@
         <div class="mn-row-actions">
           <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _lead = null">@L["Close"]</button>
-          @if (_lead.ForwardStatus == ForwardFailed)
+          @if (_lead.ForwardStatus == ForwardFailed && !Mine)
           {
             <button type="button" id="mn-forward-retry" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="RetryForwardAsync" disabled="@Busy">@L["Try again"]</button>
           }
-          @if (!_confirmErase)
+          @if (Mine) { }
+          else if (!_confirmErase)
           {
             <button type="button" id="mn-erase" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _confirmErase = true" disabled="@Busy">@L["Erase"]</button>
           }
@@ -158,6 +166,9 @@
 
 @code {
   private const int PageSize = 20;
+
+  // The same page serves two routes: the inbox (needs the leads permission) and "my leads" (the caller's own, needs no grant; no export, erasing or assigning there).
+  private bool Mine => Nav.Uri.Contains("/realestate/my-leads", StringComparison.OrdinalIgnoreCase);
 
   // The follow-up values of the API (LeadStatus), with the texts the page shows.
   private static readonly IReadOnlyList<KeyValuePair<int, string>> Statuses =
@@ -230,7 +241,9 @@
   {
     await RunAsync(async () =>
     {
-      var result = await Api.ListLeadsAsync(_page, PageSize, _statusFilter, text: _text, assigned: _assigned);
+      var result = Mine
+        ? await Api.ListMyLeadsAsync(_page, PageSize, _statusFilter, text: _text)
+        : await Api.ListLeadsAsync(_page, PageSize, _statusFilter, text: _text, assigned: _assigned);
       _total = result.Total;
       await ResolveNamesAsync(result.Items.Select(i => i.AssignedUserId));
       if (_table is not null) await _table.SetDataAsync(result.Items.Select(ToRow).ToList());

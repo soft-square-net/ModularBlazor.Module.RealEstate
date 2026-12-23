@@ -175,6 +175,12 @@ public sealed class PublicWidgetSpec : Specification<Listing>
     }
 }
 
+/// <summary>The next <paramref name="take"/> listings that belong to a unit after id <paramref name="after"/>, by id, untracked (the one-off fill of the leads' unit paths).</summary>
+public sealed class ListingsWithUnitAfterSpec : Specification<Listing>
+{
+    public ListingsWithUnitAfterSpec(int after, int take) => Query.Where(l => l.Id > after && l.UnitPath != null).OrderBy(l => l.Id).Take(take).AsNoTracking();
+}
+
 /// <summary>The listings in the unit at <paramref name="path"/> or below it, tracked (to rebase their paths when it moves).</summary>
 public sealed class ListingsInUnitTreeSpec : Specification<Listing>
 {

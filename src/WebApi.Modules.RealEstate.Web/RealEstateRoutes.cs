@@ -41,6 +41,7 @@ public sealed class RealEstateRoutes : ICarterModule
 
         Leads.List.Map(leads);
         Leads.Export.Map(leads);
+        Leads.Mine.Map(leads);
         Leads.GetById.Map(leads);
         Leads.Follow.Map(leads);
         Leads.Assign.Map(leads);

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Ardalis.Specification;
 using Microsoft.Extensions.Logging.Abstractions;
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 using soft.square.net.WebApi.Modules.RealEstate.UnitTests.Core;
@@ -20,7 +21,10 @@ public class OrgUnitMoved
     private static readonly string NewBranch = "/" + UnitPathRules.Id(NewParent) + OldBranch;
 
     private readonly IRepository<Listing> _listings = Substitute.For<IRepository<Listing>>();
+    private readonly IRepository<Lead> _leads = Substitute.For<IRepository<Lead>>();
     private readonly TestClock _clock = new();
+
+    public OrgUnitMoved() => _leads.ListAsync(Arg.Any<ISpecification<Lead>>(), Arg.Any<CancellationToken>()).Returns(new List<Lead>());
 
     private Listing In(Guid unit, string path)
     {
@@ -45,7 +49,7 @@ public class OrgUnitMoved
         var version = inTeam.Version;
         _listings.ListAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns([atBranch, inTeam]);
 
-        await new OrgUnitMovedHandler(_listings, NullLogger<OrgUnitMovedHandler>.Instance)
+        await new OrgUnitMovedHandler(_listings, _leads, NullLogger<OrgUnitMovedHandler>.Instance)
             .HandleAsync(Moved(OldBranch, NewBranch), TestContext.Current.CancellationToken);
 
         atBranch.UnitPath.ShouldBe(NewBranch);
@@ -62,7 +66,7 @@ public class OrgUnitMoved
         var other = In(sibling, "/" + UnitPathRules.Id(sibling));
         _listings.ListAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns([other]);
 
-        await new OrgUnitMovedHandler(_listings, NullLogger<OrgUnitMovedHandler>.Instance)
+        await new OrgUnitMovedHandler(_listings, _leads, NullLogger<OrgUnitMovedHandler>.Instance)
             .HandleAsync(Moved(OldBranch, NewBranch), TestContext.Current.CancellationToken);
 
         other.UnitPath.ShouldBe("/" + UnitPathRules.Id(sibling));
@@ -71,7 +75,7 @@ public class OrgUnitMoved
     [Fact]
     public async Task ANoOpMoveDoesNotEvenLoadListings()
     {
-        await new OrgUnitMovedHandler(_listings, NullLogger<OrgUnitMovedHandler>.Instance)
+        await new OrgUnitMovedHandler(_listings, _leads, NullLogger<OrgUnitMovedHandler>.Instance)
             .HandleAsync(Moved(OldBranch, OldBranch), TestContext.Current.CancellationToken);
 
         await _listings.DidNotReceiveWithAnyArgs().ListAsync(Arg.Any<ISpecification<Listing>>(), default);

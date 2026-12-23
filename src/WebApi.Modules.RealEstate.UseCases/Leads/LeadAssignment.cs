@@ -35,6 +35,7 @@ public sealed class AssignLeadHandler(IRepository<Lead> leads, IAccessScopes acc
         if (access.UserId is not { Length: > 0 } me) return Result<LeadDto>.Forbidden();
         var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
         if (lead is null) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (!await LeadAccess.MayAsync(access, RealEstatePermissions.LeadsAssign, lead, ct)) return Result<LeadDto>.Forbidden(LeadAccess.Refusal(RealEstatePermissions.LeadsAssign));
         if (lead.Version != command.Version) return Result<LeadDto>.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
 
         var user = string.IsNullOrWhiteSpace(command.UserId) ? null : command.UserId.Trim();
@@ -75,7 +76,7 @@ public sealed class TakeLeadHandler(IRepository<Lead> leads, IAccessScopes acces
     {
         if (access.UserId is not { Length: > 0 } me) return Result<LeadDto>.Forbidden();
         var lead = await leads.FirstOrDefaultAsync(new LeadByIdSpec(command.Id), ct);
-        if (lead is null) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
+        if (lead is null || !await LeadAccess.MayWorkAsync(access, lead, ct)) return Result<LeadDto>.NotFound(LeadResults.NotFoundMessage(command.Id));
         if (lead.Version != command.Version) return Result<LeadDto>.Conflict(LeadResults.StaleMessage(command.Id, lead.Version, command.Version));
         if (lead.AssignedUserId is not null && lead.AssignedUserId != me) return Result<LeadDto>.Conflict("Someone has this lead already; ask a person who may assign leads.");
         return await AssignLeadHandler.ApplyAsync(lead, me, me, leads, events, clock, ct);

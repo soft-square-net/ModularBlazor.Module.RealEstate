@@ -1,4 +1,6 @@
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate.Specifications;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
@@ -12,7 +14,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.SetUnit;
 /// </summary>
 public sealed record SetListingUnitCommand(int Id, int Version, Guid? UnitId, string? UnitPath) : ICommand<Result<ListingDetailDto>>;
 
-public sealed class SetListingUnitHandler(IRepository<Listing> listings, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+public sealed class SetListingUnitHandler(IRepository<Listing> listings, IRepository<Lead> leads, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
     : ICommandHandler<SetListingUnitCommand, Result<ListingDetailDto>>
 {
     public async ValueTask<Result<ListingDetailDto>> Handle(SetListingUnitCommand command, CancellationToken ct)
@@ -29,6 +31,8 @@ public sealed class SetListingUnitHandler(IRepository<Listing> listings, IAccess
             return Result<ListingDetailDto>.Forbidden("You may not give a listing to a unit you hold no publishing right on.");
 
         listing.SetUnit(command.UnitId, command.UnitPath, clock.GetUtcNow());
+        // The leads about this listing follow its unit (a grant on the unit covers them); saved with the listing.
+        foreach (var lead in await leads.ListAsync(new LeadsOfListingSpec(listing.Id), ct)) lead.SetUnitPath(listing.UnitPath);
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listing.Id, listing.Version, listing.Title), RealEstateEvents.ListingSubject(listing.Id));
         await listings.UpdateAsync(listing, ct);
         return ListingDetailDto.From(listing);

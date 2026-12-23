@@ -12,6 +12,7 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("realestate", "RealEstate", "realestate", Icon = "notebook-pen", Order = 50)]
 [assembly: MenuLink("realestate-locations", "Locations", "realestate/locations", Icon = "map-pin", Order = 51)]
 [assembly: MenuLink("realestate-leads", "Leads", "realestate/leads", Icon = "inbox", Order = 52)]
+[assembly: MenuLink("realestate-my-leads", "My leads", "realestate/my-leads", Icon = "user-check", Order = 52)]
 [assembly: MenuLink("realestate-import", "Import sources", "realestate/import", Icon = "download", Order = 54)]
 [assembly: MenuLink("realestate-portal", "Portal agencies", "realestate/portal", Icon = "store", Order = 55)]
 [assembly: MenuLink("realestate-duplicates", "Possible duplicates", "realestate/portal/duplicates", Icon = "copy", Order = 56)]

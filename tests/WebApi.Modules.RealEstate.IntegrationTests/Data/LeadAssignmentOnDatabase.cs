@@ -35,6 +35,7 @@ public sealed class LeadAssignmentOnDatabase : IDisposable
         await using var context = _database.For("acme");
         var access = Substitute.For<IAccessScopes>();
         access.UserId.Returns(caller);
+        access.ScopesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([AccessScope.Tenant]); // a tenant-wide grant: every lead
         var handler = new ListLeadsHandler(new EfRepository<Lead>(context), Options.Create(new RealEstateOptions()), access);
         var page = await handler.Handle(new ListLeadsQuery(new LeadFilter(Assigned: assigned)), Ct);
         page.IsSuccess.ShouldBeTrue();
@@ -61,6 +62,7 @@ public sealed class LeadAssignmentOnDatabase : IDisposable
         await using var context = _database.For("acme");
         var access = Substitute.For<IAccessScopes>();
         access.UserId.Returns("user-1");
+        access.ScopesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([AccessScope.Tenant]);
 
         var csv = await new ExportLeadsHandler(new EfRepository<Lead>(context), access).Handle(new ExportLeadsQuery(new LeadFilter(Assigned: "me")), Ct);
 

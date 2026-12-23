@@ -21,6 +21,14 @@ public class LeadHandlers
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>A caller who holds every permission for every lead (these tests are about the use cases, not the rights).</summary>
+    private static IAccessScopes Allowed()
+    {
+        var access = Substitute.For<IAccessScopes>();
+        access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(true);
+        return access;
+    }
+
     private SubmitLeadHandler Submit() => new(_leads, _listings, LeadFormAndJob.NoAgencies(), _events, Options.Create(_settings), _clock);
 
     private Listing OnMarket()
@@ -110,7 +118,7 @@ public class LeadHandlers
     {
         var lead = Lead.Create(1, "agent-1", new LeadInput("Mona", "01001234567", null, null, "ok", "ar"), _clock.Now, 12);
         _leads.FirstOrDefaultAsync(Arg.Any<ISpecification<Lead>>(), Arg.Any<CancellationToken>()).Returns(lead);
-        var handler = new FollowLeadHandler(_leads, _clock);
+        var handler = new FollowLeadHandler(_leads, _clock, Allowed());
 
         (await handler.Handle(new FollowLeadCommand(1, 5, LeadStatus.Contacted, "x"), Ct)).Status.ShouldBe(ResultStatus.Conflict);
         var done = await handler.Handle(new FollowLeadCommand(1, 0, LeadStatus.Contacted, "x"), Ct);
@@ -125,7 +133,7 @@ public class LeadHandlers
     {
         var lead = Lead.Create(1, "agent-1", new LeadInput("Mona", "01001234567", null, null, "ok", "ar"), _clock.Now, 12);
         _leads.FirstOrDefaultAsync(Arg.Any<ISpecification<Lead>>(), Arg.Any<CancellationToken>()).Returns(lead);
-        var handler = new DeleteLeadHandler(_leads);
+        var handler = new DeleteLeadHandler(_leads, Allowed());
 
         (await handler.Handle(new DeleteLeadCommand(1, 3), Ct)).Status.ShouldBe(ResultStatus.Conflict);
         (await handler.Handle(new DeleteLeadCommand(1, 0), Ct)).IsSuccess.ShouldBeTrue();

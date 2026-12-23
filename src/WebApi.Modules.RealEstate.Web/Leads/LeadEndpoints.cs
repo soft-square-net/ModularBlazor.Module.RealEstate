@@ -18,12 +18,26 @@ public sealed class List : IEndpoint
         (await sender.Send(new ListLeadsQuery(new LeadFilter(status, listingId, text, assigned), page, pageSize), ct)).ToOkResult();
 }
 
+/// <summary>GET /leads/mine: one page of the caller's own enquiries (assigned to them, or assigned to nobody and about their listing). No grant needed.</summary>
+public sealed class Mine : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
+        leads.MapGet("/mine", HandleAsync)
+            .RequireAuthorization()
+            .WithName("RealEstate_ListMyLeads")
+            .WithSummary("The caller's own enquiries, newest first: assigned to them, or assigned to nobody and about a listing of theirs; narrow by status or text. Needs no grant, only a signed-in user.");
+
+    private static async Task<Results<Ok<LeadPage>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct,
+        int page = 1, int pageSize = 20, LeadStatus? status = null, string? text = null) =>
+        (await sender.Send(new ListMyLeadsQuery(new LeadFilter(status, Text: text), page, pageSize), ct)).ToOkResult();
+}
+
 /// <summary>GET /leads/{id}: one enquiry (also what a visitor gets when they ask to see their data).</summary>
 public sealed class GetById : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
         leads.MapGet("/{id:int}", HandleAsync)
-            .RequirePermission(RealEstatePermissions.Leads)
+            .RequireAuthorization() // the use case decides: a grant for the lead's unit or tenant, or the lead is the caller's own
             .WithName("RealEstate_GetLead");
 
     private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, ISender sender, CancellationToken ct) =>
@@ -38,7 +52,7 @@ public sealed class Follow : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
         leads.MapPut("/{id:int}", HandleAsync)
-            .RequirePermission(RealEstatePermissions.Leads)
+            .RequireAuthorization() // the use case decides: a grant for the lead's unit or tenant, or the lead is the caller's own
             .WithName("RealEstate_FollowLead");
 
     private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, LeadFollowUp body, ISender sender, CancellationToken ct) =>
@@ -66,7 +80,7 @@ public sealed class Take : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
         leads.MapPost("/{id:int}/take", HandleAsync)
-            .RequirePermission(RealEstatePermissions.Leads)
+            .RequireAuthorization() // the use case decides who may see the lead
             .WithName("RealEstate_TakeLead")
             .WithSummary("Take a lead nobody has yet. Someone else's lead is not taken from them (that is an assignment).");
 
