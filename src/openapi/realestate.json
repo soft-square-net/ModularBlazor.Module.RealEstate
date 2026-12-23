@@ -971,6 +971,321 @@
         }
       }
     },
+    "/api/realestate/portal/agreement": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "RealEstate_GetPortalAgreement",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgreementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "The agencies the portal reads listings from, with the state of each. The client secret is never returned (hasSecret only).",
+        "operationId": "RealEstate_ListPortalAgencies",
+        "parameters": [
+          {
+            "name": "deleted",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortalAgencyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Add an agency (switched off). The address and the sign-in address must be on RealEstate:Import:AllowedHosts.",
+        "operationId": "RealEstate_CreatePortalAgency",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAgencyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies/{id}": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "RealEstate_GetPortalAgency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Change an agency. An empty clientSecret keeps the saved one. How it is reached changes only while it is switched off (409 otherwise).",
+        "operationId": "RealEstate_UpdatePortalAgency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAgencyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Delete an agency that is switched off: it is hidden and never read, its listings stay taken down. It can be restored. 204.",
+        "operationId": "RealEstate_DeletePortalAgency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies/{id}/enabled": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Switch an agency on (needs the agreement accepted; it is read again from the start) or off (its listings are taken down: Expired, never deleted).",
+        "operationId": "RealEstate_SetPortalAgencyEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAgencyEnabled"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies/{id}/test": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Try an agency without writing anything: sign in, read the first page and map its first record. The answer says what is wrong in words.",
+        "operationId": "RealEstate_TestPortalAgency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyTestResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies/{id}/restore": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Bring a deleted agency back, switched off.",
+        "operationId": "RealEstate_RestorePortalAgency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/locations": {
       "get": {
         "tags": [
@@ -2910,6 +3225,364 @@
           }
         }
       },
+      "PortalAgencyDto": {
+        "required": [
+          "id",
+          "slug",
+          "nameAr",
+          "nameEn",
+          "phone",
+          "website",
+          "baseUrl",
+          "remoteTenant",
+          "tokenUrl",
+          "clientId",
+          "hasSecret",
+          "scope",
+          "listAgentUserId",
+          "defaultCurrency",
+          "intervalMinutes",
+          "enabled",
+          "takeDownPending",
+          "agreementVersion",
+          "agreementBy",
+          "agreementAt",
+          "agreementCurrent",
+          "problem",
+          "deleted",
+          "lastRunAt",
+          "created",
+          "updated",
+          "skipped",
+          "expired",
+          "lastError",
+          "backoffUntil",
+          "listings",
+          "takenDown",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "remoteTenant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokenUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "listAgentUserId": {
+            "type": "string"
+          },
+          "defaultCurrency": {
+            "type": "string"
+          },
+          "intervalMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "takeDownPending": {
+            "type": "boolean"
+          },
+          "agreementVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agreementBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agreementAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "agreementCurrent": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backoffUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "listings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "takenDown": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PortalAgencyEnabled": {
+        "required": [
+          "version",
+          "enabled",
+          "acceptAgreement"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "acceptAgreement": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PortalAgencyInput": {
+        "required": [
+          "slug",
+          "nameAr",
+          "nameEn",
+          "phone",
+          "website",
+          "baseUrl",
+          "remoteTenant",
+          "tokenUrl",
+          "clientId",
+          "clientSecret",
+          "scope",
+          "listAgentUserId",
+          "defaultCurrency",
+          "intervalMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "remoteTenant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokenUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "listAgentUserId": {
+            "type": "string"
+          },
+          "defaultCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "intervalMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PortalAgencyTestResult": {
+        "required": [
+          "ok",
+          "message",
+          "sampleKey"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "sampleKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PortalAgencyUpdate": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/PortalAgencyInput"
+          }
+        }
+      },
+      "PortalAgreementDto": {
+        "required": [
+          "version",
+          "language",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "PriceChangeDto": {
         "required": [
           "oldPrice",
@@ -3242,6 +3915,9 @@
     },
     {
       "name": "Import"
+    },
+    {
+      "name": "Portal"
     },
     {
       "name": "Locations"

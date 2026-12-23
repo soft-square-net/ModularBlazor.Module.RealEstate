@@ -8,6 +8,7 @@ using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.OpenHouseAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data;
 
@@ -35,6 +36,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<ImportedListing> ImportedListings => Set<ImportedListing>();
     public DbSet<ImportState> ImportStates => Set<ImportState>();
+    public DbSet<PortalAgency> PortalAgencies => Set<PortalAgency>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
