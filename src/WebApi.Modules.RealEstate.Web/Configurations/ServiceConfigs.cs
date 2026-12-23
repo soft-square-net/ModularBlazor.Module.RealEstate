@@ -45,6 +45,8 @@ public static class ServiceConfigs
         services.Configure<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportOptions>(settings.GetSection("RealEstate:Import"));
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.IResoSourceFactory, soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ResoSourceFactory>();
+        services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.IPictureFetcher, soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.HttpPictureFetcher>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.PictureCopier>(); // IFileIngest is the host's, and optional
         services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportRunner>();
         services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportJob>();
         services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.ILeadSink, soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.HttpLeadSink>();

@@ -15,6 +15,25 @@ public sealed class ImportOptions
     /// pointed anywhere.
     /// </summary>
     public List<string> AllowedHosts { get; set; } = [];
+
+    /// <summary>Limits of the picture copy (phase P5), section <c>RealEstate:Import:Pictures</c>.</summary>
+    public PictureOptions Pictures { get; set; } = new();
+}
+
+/// <summary>What one picture copy pass may do. A picture over a limit is skipped for good, never retried.</summary>
+public sealed class PictureOptions
+{
+    /// <summary>Largest picture taken, in bytes (default 10 MB).</summary>
+    public long MaxFileBytes { get; set; } = 10L * 1024 * 1024;
+
+    /// <summary>Most bytes one pass of one agency downloads (default 200 MB); the rest is left for the next pass.</summary>
+    public long PassBudgetBytes { get; set; } = 200L * 1024 * 1024;
+
+    /// <summary>How many listings one pass looks at.</summary>
+    public int ListingsPerPass { get; set; } = 25;
+
+    /// <summary>How long one picture may take to download, in seconds.</summary>
+    public int FetchTimeoutSeconds { get; set; } = 20;
 }
 
 /// <summary>One RESO Web API this module reads listings from, for one tenant.</summary>

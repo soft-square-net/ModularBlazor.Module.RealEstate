@@ -19,5 +19,22 @@ public static class PortalAgreement
         "طالما كانت مفعلة هنا. تبقى الصور على خوادم الوكالة نفسها. يمكن للوكالة إيقاف ذلك في أي وقت بإغلاق خلاصتها أو بطلب إيقافها منا، " +
         "وعندها تُرفع إعلاناتها من البوابة.";
 
+    /// <summary>
+    /// The extra agreement for keeping the portal's own copies of an agency's photos: a stronger use than showing them from the agency's server, so it is
+    /// asked for separately (and again whenever this text changes). Counsel should review it before a portal turns copying on.
+    /// </summary>
+    public const string CopyVersion = "2026-12-copy-1";
+
+    public const string CopyText =
+        "I confirm that this agency has allowed this portal to keep its own copy of the photos of the agency's listings, and to show them from the portal's " +
+        "own servers, for as long as copying is switched on here. The agency can withdraw this at any time by asking us to switch copying off; the copies " +
+        "are then deleted and the listings show the agency's own pictures again.";
+
+    public const string CopyTextAr =
+        "أقر بأن هذه الوكالة سمحت لهذه البوابة بالاحتفاظ بنسخة خاصة بها من صور إعلانات الوكالة وعرضها من خوادم البوابة نفسها، طالما كان النسخ مفعلاً هنا. " +
+        "يمكن للوكالة سحب هذا الإذن في أي وقت بطلب إيقاف النسخ منا، وعندها تُحذف النسخ وتعرض الإعلانات صور الوكالة نفسها من جديد.";
+
+    public static string ForCopies(string? language) => string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase) ? CopyTextAr : CopyText;
+
     public static string For(string? language) => string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase) ? TextAr : Text;
 }

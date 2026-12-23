@@ -32,6 +32,20 @@ public sealed class ImportState : AggregateRoot<int>, ITenantOwned
     /// <summary>One run per source at a time: set while a run works, so another instance of the host leaves the source alone. It is a concurrency token, and a lock a crashed run left runs out by itself.</summary>
     public DateTimeOffset? LockedUntil { get; private set; }
 
+    /// <summary>What the last picture-copy pass did (phase P5): copied, failed, skipped (not a picture, too big, over the budget), and when. Null before the first.</summary>
+    public DateTimeOffset? PicturesAt { get; private set; }
+    public int PicturesCopied { get; private set; }
+    public int PicturesFailed { get; private set; }
+    public int PicturesSkipped { get; private set; }
+
+    public void PicturesDone(DateTimeOffset at, int copied, int failed, int skipped)
+    {
+        PicturesAt = at;
+        PicturesCopied = copied;
+        PicturesFailed = failed;
+        PicturesSkipped = skipped;
+    }
+
     public static readonly TimeSpan FullPassEvery = TimeSpan.FromDays(7);
     public static readonly TimeSpan LockFor = TimeSpan.FromMinutes(30);
 

@@ -38,6 +38,7 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         listing.Property(l => l.UnitPath).HasMaxLength(UnitPathRules.MaxLength);
         listing.Ignore(l => l.Scopes);
         listing.Ignore(l => l.ReviewLive);
+        listing.Ignore(l => l.PicturesToCopy);
         listing.Property(l => l.ReviewRunId).HasMaxLength(Listing.RunIdMaxLength);
         listing.Property(l => l.ReviewNote).HasMaxLength(Listing.ReviewNoteMaxLength);
         listing.Property(l => l.ReviewedBy).HasMaxLength(Listing.UserIdLength);
@@ -65,6 +66,11 @@ public sealed class ListingMediaConfiguration : IEntityTypeConfiguration<Listing
         media.Property(m => m.Kind).HasConversion<int>();
         media.Property(m => m.Url).HasMaxLength(Listing.UrlMaxLength);
         media.Property(m => m.AssetId).HasMaxLength(Listing.AssetIdMaxLength);
+        media.Property(m => m.SourceUrl).HasMaxLength(Listing.UrlMaxLength);
+        media.Property(m => m.ContentHash).HasMaxLength(ListingMedia.HashLength);
+        media.Ignore(m => m.IsCopy);
+        media.Ignore(m => m.NeedsCopy);
+        media.HasIndex(m => m.ContentHash);
         media.Property(m => m.Caption).HasMaxLength(Listing.CaptionMaxLength);
         media.HasIndex(m => new { m.ListingId, m.SortOrder });
     }
