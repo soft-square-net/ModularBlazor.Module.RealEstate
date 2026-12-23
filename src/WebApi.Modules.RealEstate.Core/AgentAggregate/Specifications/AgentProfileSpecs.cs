@@ -22,6 +22,12 @@ public sealed class AgentProfilesPageSpec : Specification<AgentProfile>
     }
 }
 
+/// <summary>The profiles of these users, untracked (to name the agents of a page of listings).</summary>
+public sealed class AgentProfilesByUsersSpec : Specification<AgentProfile>
+{
+    public AgentProfilesByUsersSpec(IReadOnlyCollection<string> userIds) => Query.Where(p => userIds.Contains(p.UserId)).AsNoTracking();
+}
+
 /// <summary>Everyone who named an agency, in id order (to list the agencies; an agency is as many people as chose it).</summary>
 public sealed class AgentProfilesWithOfficeSpec : Specification<AgentProfile>
 {

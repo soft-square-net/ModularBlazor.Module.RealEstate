@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases.Reso;
 
@@ -25,9 +26,37 @@ public sealed class ResoPropertiesOnDatabase : IDisposable
     private async Task<ResoPage> ListAsync(ResoOptions options, string tenant = "acme")
     {
         await using var context = _database.For(tenant);
-        var result = await new GetResoPropertiesHandler(new EfRepository<Listing>(context)).Handle(new GetResoPropertiesQuery(options), Ct);
+        var result = await new GetResoPropertiesHandler(new EfRepository<Listing>(context), new EfRepository<AgentProfile>(context)).Handle(new GetResoPropertiesQuery(options), Ct);
         result.IsSuccess.ShouldBeTrue(string.Join(";", result.ValidationErrors.Select(e => e.ErrorMessage)));
         return result.Value;
+    }
+
+    [Fact]
+    public async Task AListingNamesItsAgentAndAgencyOnlyWhileTheAgentIsListed()
+    {
+        var unit = Guid.NewGuid();
+        var listed = await AddAsync("listed", 1m, "Cairo", 1, ListingStatus.Active);
+        await using (var context = _database.For("acme"))
+            await new EfRepository<AgentProfile>(context).AddAsync(AgentProfile.Create("agent-1", "Mona", unit, "Nile Homes", "I agree", Now), Ct);
+
+        var page = await ListAsync(new ResoOptions());
+        Guid memberKey;
+        await using (var read = _database.For("acme")) memberKey = (await new EfRepository<AgentProfile>(read).ListAsync(Ct)).Single().MemberKey;
+
+        page.Items.Single()["ListAgentKey"]!.ToString().ShouldBe(memberKey.ToString());
+        page.Items.Single()["ListOfficeKey"]!.ToString().ShouldBe(unit.ToString("N"));
+        page.Items.Single()["ListAgentKey"]!.ToString().ShouldNotBe("agent-1");
+
+        // The agent withdraws: the listing stays, but names nobody.
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<AgentProfile>(context);
+            await repo.DeleteAsync((await repo.ListAsync(Ct)).Single(), Ct);
+        }
+        var after = (await ListAsync(new ResoOptions(Select: "ListAgentKey,ListOfficeKey"))).Items.Single();
+        after["ListAgentKey"].ShouldBeNull();
+        after["ListOfficeKey"].ShouldBeNull();
+        listed.ListAgentKey.ShouldBe("agent-1");
     }
 
     [Fact]
@@ -106,10 +135,10 @@ public sealed class ResoPropertiesOnDatabase : IDisposable
         without.ContainsKey("Media").ShouldBeFalse();
 
         await using var read = _database.For("acme");
-        var one = await new GetResoPropertyHandler(new EfRepository<Listing>(read)).Handle(new GetResoPropertyQuery(saved.ListingKey, null, "Media"), Ct);
+        var one = await new GetResoPropertyHandler(new EfRepository<Listing>(read), new EfRepository<AgentProfile>(read)).Handle(new GetResoPropertyQuery(saved.ListingKey, null, "Media"), Ct);
         one.IsSuccess.ShouldBeTrue();
         one.Value["City"]!.ToString().ShouldBe("Cairo");
-        (await new GetResoPropertyHandler(new EfRepository<Listing>(read)).Handle(new GetResoPropertyQuery(Guid.NewGuid(), null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await new GetResoPropertyHandler(new EfRepository<Listing>(read), new EfRepository<AgentProfile>(read)).Handle(new GetResoPropertyQuery(Guid.NewGuid(), null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
     }
 
     [Fact]
@@ -118,7 +147,7 @@ public sealed class ResoPropertiesOnDatabase : IDisposable
         var draft = await AddAsync("draft", 1m, "Cairo", 1, ListingStatus.Draft);
         await using var context = _database.For("acme");
 
-        (await new GetResoPropertyHandler(new EfRepository<Listing>(context)).Handle(new GetResoPropertyQuery(draft.ListingKey, null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
-        (await new GetResoPropertiesHandler(new EfRepository<Listing>(context)).Handle(new GetResoPropertiesQuery(new ResoOptions(Filter: "Owner eq 'x'")), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Invalid);
+        (await new GetResoPropertyHandler(new EfRepository<Listing>(context), new EfRepository<AgentProfile>(context)).Handle(new GetResoPropertyQuery(draft.ListingKey, null, null), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await new GetResoPropertiesHandler(new EfRepository<Listing>(context), new EfRepository<AgentProfile>(context)).Handle(new GetResoPropertiesQuery(new ResoOptions(Filter: "Owner eq 'x'")), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Invalid);
     }
 }

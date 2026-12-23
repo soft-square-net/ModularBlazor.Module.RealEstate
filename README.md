@@ -413,8 +413,9 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   every request in it counts against the allowance. The multipart/mixed batch format is not supported.
 - **`Member` and `Office` (agents and agencies):** only agents who agreed to be listed, and only their name and agency. Both read `$top`, `$skip` and
   `$count` (any other `$` option is a 400); `Member('key')` and `Office('key')` give one record. `MemberKey` is a key of its own, never the user id; `OfficeKey`
-  is the Organization unit's id (32 digits). Phone, email and everything else about a person are not in the feed and cannot be asked for. Nothing in
-  `Property` points at a `Member` yet (`ListAgentKey` is not published), so the two resources stand alone for now.
+  is the Organization unit's id (32 digits). Phone, email and everything else about a person are not in the feed and cannot be asked for. `Property` names its agent and agency:
+  `ListAgentKey` is the agent's `MemberKey` and `ListOfficeKey` the `OfficeKey`, both filled in only while that agent is listed (otherwise null; the user id is never
+  written). They can be selected but not filtered or ordered on. One extra query per page, and only when the page selects them.
 - **How an agent gets in (opt-in, `realestate.write`):** `GET /agent-profile/consent?language=` gives the text beside the box; `PUT /agent-profile`
   `{ "officeUnitId": "…", "consent": true, "language": "ar" }` agrees (again to change it); `GET /agent-profile` shows the entry; `DELETE /agent-profile`
   withdraws and deletes it at once. The name is read from the agent's own account (never typed). The agency must be a unit they are a current member of, and
@@ -437,7 +438,7 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
      tenant's host name), as for every other call.
   The allowance (`RealEstate:ResoRequestsPerMinute`) is then counted per partner, not per address. Revoking the grant ends access at once (rights are cached
   briefly). The right opens only what the public pages already show; it is not a way to read leads or owner data.
-- **Not done (later parts of T6b):** `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants
+- **Not done (later parts of T6b):** filtering `Property` by agent or agency; `$expand` other than Media; a count with `$filter` on very large tenants
   has not been timed. The agent screens (below) have only been run in component tests, not in a browser. The feed's `Member`, `Office` and `OpenHouse` queries
   have only been run against substituted repositories, not a real database. Partner sign-in: the host's code was read (JWT bearer is the default scheme and
   `UseAuthentication` runs before tenancy and authorization, so a bearer token fills in the caller on routes marked anonymous), and tests with real signed
