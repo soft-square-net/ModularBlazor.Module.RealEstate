@@ -42,14 +42,21 @@ public class LeadFormAndJob
         ["listing"] = l.ListingKey.ToString(), ["name"] = "منى", ["phone"] = "01001234567", ["message"] = "هل ما زالت متاحة؟", ["consent"] = consent, ["website"] = ""
     };
 
+    private static IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency> NoAgencies()
+    {
+        var agencies = Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>>();
+        agencies.ListAsync(Arg.Any<ISpecification<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>>(), Arg.Any<CancellationToken>()).Returns(new List<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>());
+        return agencies;
+    }
+
     [Fact]
     public async Task TheDetailPageShowsTheFormOnlyWhenTheSettingIsOn()
     {
         var l = OnMarket();
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(l);
 
-        var on = (await new GetPublicPageHandler(_listings, Options.Create(_settings)).Handle(new GetPublicPageQuery("ar", "/ar/properties", "5", 1, null), Ct)).Value;
-        var off = (await new GetPublicPageHandler(_listings, Options.Create(new RealEstateOptions())).Handle(new GetPublicPageQuery("ar", "/ar/properties", "5", 1, null), Ct)).Value;
+        var on = (await new GetPublicPageHandler(_listings, NoAgencies(), Options.Create(_settings)).Handle(new GetPublicPageQuery("ar", "/ar/properties", "5", 1, null), Ct)).Value;
+        var off = (await new GetPublicPageHandler(_listings, NoAgencies(), Options.Create(new RealEstateOptions())).Handle(new GetPublicPageQuery("ar", "/ar/properties", "5", 1, null), Ct)).Value;
 
         on.Html.ShouldContain("<form method=\"post\" action=\"/ar/properties/5/inquire\"");
         on.Html.ShouldContain(LeadConsent.For("ar", 12));

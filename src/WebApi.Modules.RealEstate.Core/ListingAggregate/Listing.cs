@@ -33,6 +33,9 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
 
     /// <summary>Local (an agent of the tenant owns the data) or Imported (the importer keeps it in step with another RESO Web API; nobody edits it by hand).</summary>
     public ListingOrigin Origin { get; private set; }
+    /// <summary>For an imported listing: the import source it came from (a configured source's name, or <c>agency:slug</c> for a portal agency); null for a local one. The public page says "Listed by" with it, and the search can be narrowed by it.</summary>
+    public string? SourceName { get; private set; }
+    public const int SourceNameLength = 64;
     public string Title { get; private set; } = "";
     public ListingPurpose Purpose { get; private set; }
     public string PropertyType { get; private set; } = "";
@@ -207,19 +210,21 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// A listing mirrored from an import source, in the status the source gave it (a RESO status, never Draft or In Review). It owns the data
     /// of the source: only <see cref="ApplyImport"/> changes it afterwards.
     /// </summary>
-    public static Listing Import(string agent, ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null)
+    public static Listing Import(string agent, ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null, string? sourceName = null)
     {
         var listing = Create(agent, details, now);
         listing.Origin = ListingOrigin.Imported;
+        listing.SourceName = Clean(sourceName);
         listing.ReplaceMedia(media ?? []);
         listing.TakeImportedStatus(status, now);
         return listing;
     }
 
     /// <summary>The importer's update: the source's details and status replace what is here (a changed price is added to the history).</summary>
-    public void ApplyImport(ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null)
+    public void ApplyImport(ListingDetails details, ListingStatus status, DateTimeOffset now, IReadOnlyList<MediaInput>? media = null, string? sourceName = null)
     {
         if (Origin != ListingOrigin.Imported) throw new DomainException("Only an imported listing is changed by the importer.");
+        if (sourceName is not null) SourceName = Clean(sourceName);
         Apply(details, ListAgentKey, now);
         ReplaceMedia(media ?? []);
         OriginalListPrice ??= ListPrice;
@@ -240,6 +245,9 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         Touch(now);
         return true;
     }
+
+    private static string? Clean(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : name.Length > SourceNameLength ? throw new DomainException($"A source name is at most {SourceNameLength} characters.") : name.Trim();
 
     private void TakeImportedStatus(ListingStatus to, DateTimeOffset now)
     {

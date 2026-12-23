@@ -34,11 +34,11 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms or text.
+        /// One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms, text or source (an import source, or agency:slug for a portal agency).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<ListingPage> ListListingsAsync(int? page = null, int? pageSize = null, int? status = null, int? purpose = null, string? city = null, string? propertyType = null, double? minPrice = null, double? maxPrice = null, int? minBedrooms = null, string? text = null, int? locationId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<ListingPage> ListListingsAsync(int? page = null, int? pageSize = null, int? status = null, int? purpose = null, string? city = null, string? propertyType = null, double? minPrice = null, double? maxPrice = null, int? minBedrooms = null, string? text = null, int? locationId = null, string? source = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>Created</returns>
@@ -406,11 +406,11 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms or text.
+        /// One page of listings, newest first; narrow by status, purpose, city, type, price, bedrooms, text or source (an import source, or agency:slug for a portal agency).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<ListingPage> ListListingsAsync(int? page = null, int? pageSize = null, int? status = null, int? purpose = null, string? city = null, string? propertyType = null, double? minPrice = null, double? maxPrice = null, int? minBedrooms = null, string? text = null, int? locationId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<ListingPage> ListListingsAsync(int? page = null, int? pageSize = null, int? status = null, int? purpose = null, string? city = null, string? propertyType = null, double? minPrice = null, double? maxPrice = null, int? minBedrooms = null, string? text = null, int? locationId = null, string? source = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -469,6 +469,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
                     if (locationId != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("locationId")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(locationId, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (source != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("source")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(source, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -6001,6 +6005,9 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
         [System.Text.Json.Serialization.JsonPropertyName("modifiedAt")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public System.DateTimeOffset ModifiedAt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("listedBy")]
+        public string? ListedBy { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

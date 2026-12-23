@@ -591,3 +591,22 @@ switch it on or off, delete and restore it.
 **Setting up a portal.** Grant `realestate.portal` to the portal's staff; set `RealEstate:Import:AllowedHosts` in the host's configuration; create the service user the
 imported listings belong to (the importer's "list agent user"); on each agency's side the operator turns on `RealEstate:ResoRequireSignIn` and creates a partner client for
 the portal (T6b). Not in P1: the "Listed by" line and the agency filter on public pages (P2), lead forwarding (P3), duplicates (P4).
+
+## Multi-agency portal: attribution and agency pages (phase T8, P2)
+
+A listing that a portal agency published now says so. `Listing.SourceName` remembers the import source (`agency:<slug>` for a registry agency, or
+the configured name of a T7 source); the importer sets it on every write, and the migration fills it in for listings imported earlier.
+
+| Where | What a visitor sees |
+|---|---|
+| Listing page | "Listed by *Agency*" (a link to the agency's page), the agency's public phone and https website; `offers.seller` (a `RealEstateAgent`) in the JSON-LD |
+| Search cards | the same line under each card of an agency's listing |
+| `/{lang}/properties/agencies` | the agencies that are switched on, with their public details |
+| `/{lang}/properties/agencies/{slug}` | one agency and its listings on the market, searched like the portal's own (`noindex` once filtered) |
+| `/{lang}/properties?agency={slug}` | the portal's search narrowed to one agency (an unreadable name is ignored) |
+
+An agency that is switched off or deleted has no page and its listings show no line (they were taken down anyway). The public feed (`/public/listings`)
+carries `listedBy` (the agency's name in the requested language, otherwise null) for Module.Search; the staff list (`GET /listings?source=agency:<slug>`) can
+be narrowed by source. Local listings are unchanged. Only business data is shown: never an agency's connection, secret or agreement.
+
+Not in P2: lead forwarding (P3), the possible-duplicates page and agency health overview (P4), copying pictures (P5, optional).

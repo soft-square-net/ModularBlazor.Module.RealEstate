@@ -48,13 +48,15 @@ public static class PublicHtml
         return string.Join(" · ", parts);
     }
 
-    public static string Search(string lang, string folder, SearchForm form, IReadOnlyList<Listing> items, int total, int page, int pageSize)
+    public static string Search(string lang, string folder, SearchForm form, IReadOnlyList<Listing> items, int total, int page, int pageSize,
+        IReadOnlyDictionary<string, PublicAgency>? agencies = null, string? formAction = null)
     {
-        var html = new StringBuilder("<form method=\"get\" action=\"").Append(E(folder)).Append("\" class=\"re-search\">");
+        var html = new StringBuilder("<form method=\"get\" action=\"").Append(E(formAction ?? folder)).Append("\" class=\"re-search\">");
         html.Append("<label>").Append(E(Text(lang, "الغرض", "Purpose"))).Append(" <select name=\"purpose\">")
             .Append(Option("", Text(lang, "الكل", "Any"), form.Purpose is null))
             .Append(Option("sale", PurposeName(lang, ListingPurpose.ForSale), form.Purpose == ListingPurpose.ForSale))
             .Append(Option("rent", PurposeName(lang, ListingPurpose.ForRent), form.Purpose == ListingPurpose.ForRent)).Append("</select></label>");
+        if (form.Agency is not null) html.Append("<input type=\"hidden\" name=\"agency\" value=\"").Append(E(form.Agency)).Append("\">");
         html.Append(Input(Text(lang, "المدينة", "City"), "city", form.City, "text"))
             .Append(Input(Text(lang, "النوع", "Type"), "type", form.PropertyType, "text"))
             .Append(Input(Text(lang, "السعر من", "Price from"), "min", form.MinPrice is { } mn ? mn.ToString(CultureInfo.InvariantCulture) : null, "text"))
@@ -64,11 +66,11 @@ public static class PublicHtml
             .Append("<button type=\"submit\">").Append(E(Text(lang, "ابحث", "Search"))).Append("</button></form>");
         html.Append("<p class=\"re-count meta\">").Append(E(Text(lang, $"{Number(lang, total)} نتيجة", $"{total} results"))).Append("</p>");
         if (items.Count == 0) return html.Append("<p class=\"re-empty\">").Append(E(Text(lang, "لا توجد عقارات مطابقة.", "No matching properties."))).Append("</p>").ToString();
-        return html.Append(Cards(lang, folder, items)).ToString();
+        return html.Append(Cards(lang, folder, items, agencies)).ToString();
     }
 
     /// <summary>The result cards (cover, badge, title, one line), shared by the search page and the widgets.</summary>
-    public static string Cards(string lang, string folder, IReadOnlyList<Listing> items)
+    public static string Cards(string lang, string folder, IReadOnlyList<Listing> items, IReadOnlyDictionary<string, PublicAgency>? agencies = null)
     {
         var html = new StringBuilder();
         html.Append("<ul class=\"re-list\">");
@@ -80,9 +82,37 @@ public static class PublicHtml
                     .Append(E(cover.Url)).Append("\" alt=\"").Append(E(cover.Caption ?? l.Title)).Append("\"></a>");
             html.Append(Badge(lang, l));
             html.Append("<h2><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></h2><p class=\"meta\">")
-                .Append(E(Describe(lang, l))).Append("</p></li>");
+                .Append(E(Describe(lang, l))).Append("</p>").Append(ListedBy(lang, folder, l, agencies)).Append("</li>");
         }
         return html.Append("</ul>").ToString();
+    }
+
+    /// <summary>"Listed by &lt;agency&gt;" with a link to the agency's page, for a listing a portal agency published; empty for any other. The agency owns the listing, so the portal says so.</summary>
+    public static string ListedBy(string lang, string folder, Listing l, IReadOnlyDictionary<string, PublicAgency>? agencies) =>
+        l.SourceName is { } s && agencies is not null && agencies.TryGetValue(s, out var a)
+            ? "<p class=\"re-listed-by meta\">" + E(Text(lang, "معروض من ", "Listed by ")) + "<a href=\"" + E($"{folder}/{AgenciesPath}/{a.Slug}") + "\">" + E(a.Name) + "</a></p>"
+            : "";
+
+    /// <summary>The address after the module's folder where the agencies are listed (<c>agencies</c>) and one agency (<c>agencies/{slug}</c>).</summary>
+    public const string AgenciesPath = "agencies";
+
+    /// <summary>The agencies page: each switched-on agency with its public business details and a link to its listings.</summary>
+    public static string AgenciesList(string lang, string folder, IReadOnlyList<PublicAgency> agencies)
+    {
+        if (agencies.Count == 0) return "<p class=\"re-empty\">" + E(Text(lang, "لا توجد وكالات حالياً.", "No agencies yet.")) + "</p>";
+        var html = new StringBuilder("<ul class=\"re-agencies\">");
+        foreach (var a in agencies)
+            html.Append("<li class=\"re-agency\"><h2><a href=\"").Append(E($"{folder}/{AgenciesPath}/{a.Slug}")).Append("\">").Append(E(a.Name)).Append("</a></h2>").Append(AgencyContact(lang, a)).Append("</li>");
+        return html.Append("</ul>").ToString();
+    }
+
+    /// <summary>An agency's public phone and website (an https address only, opened without the portal's name or page as referrer).</summary>
+    public static string AgencyContact(string lang, PublicAgency a)
+    {
+        var html = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(a.Phone)) html.Append("<p class=\"meta re-agency-phone\">").Append(E(Text(lang, "الهاتف: ", "Phone: "))).Append("<bdi>").Append(E(a.Phone)).Append("</bdi></p>");
+        if (a.SafeWebsite is { } w) html.Append("<p class=\"meta re-agency-site\"><a href=\"").Append(E(w)).Append("\" rel=\"noopener noreferrer nofollow\">").Append(E(Text(lang, "موقع الوكالة", "Agency website"))).Append("</a></p>");
+        return html.ToString();
     }
 
     /// <summary>"Sponsored" (a paid promotion) or "Featured" while the listing is promoted; empty otherwise. A paid promotion is always labelled.</summary>
@@ -91,7 +121,7 @@ public static class PublicHtml
             ? "<p class=\"re-badge re-sponsored\">" + E(Text(lang, "إعلان ممول", "Sponsored")) + "</p>"
             : "<p class=\"re-badge\">" + E(Text(lang, "مميز", "Featured")) + "</p>";
 
-    public static string Detail(string lang, string folder, Listing l, string? leadForm = null)
+    public static string Detail(string lang, string folder, Listing l, string? leadForm = null, PublicAgency? agency = null)
     {
         var html = new StringBuilder("<article class=\"re-detail\">").Append(Badge(lang, l)).Append("<p class=\"re-price\"><strong>").Append(E(Price(lang, l))).Append("</strong> <span class=\"meta\">")
             .Append(E(PurposeName(lang, l.Purpose))).Append("</span></p><dl class=\"re-facts\">");
@@ -109,6 +139,9 @@ public static class PublicHtml
         Fact(Text(lang, "العنوان", "Address"), l.UnparsedAddress);
         html.Append("</dl>");
         Gallery(html, lang, l);
+        if (agency is not null)
+            html.Append("<p class=\"re-listed-by\">").Append(E(Text(lang, "معروض من ", "Listed by "))).Append("<a href=\"").Append(E($"{folder}/{AgenciesPath}/{agency.Slug}")).Append("\">").Append(E(agency.Name)).Append("</a></p>")
+                .Append(AgencyContact(lang, agency));
         if (!string.IsNullOrWhiteSpace(l.PublicRemarks)) html.Append("<p class=\"re-remarks\">").Append(E(l.PublicRemarks).Replace("\n", "<br>")).Append("</p>");
         if (MapLink(l) is { } map)
             html.Append("<p class=\"re-map\"><a href=\"").Append(E(map)).Append("\" rel=\"noopener noreferrer nofollow\">").Append(E(Text(lang, "عرض على الخريطة (OpenStreetMap)", "View on the map (OpenStreetMap)"))).Append("</a></p>");
@@ -192,10 +225,17 @@ public static class PublicHtml
     }
 
     /// <summary>A schema.org <c>RealEstateListing</c> with its offer.</summary>
-    public static IReadOnlyDictionary<string, object?> JsonLd(string lang, string folder, Listing l)
+    public static IReadOnlyDictionary<string, object?> JsonLd(string lang, string folder, Listing l, PublicAgency? agency = null)
     {
         var offer = new Dictionary<string, object?> { ["@type"] = "Offer", ["priceCurrency"] = l.Currency };
         if (l.ListPrice is { } price) offer["price"] = price;
+        // The seller of an agency's listing is the agency, not the portal.
+        if (agency is not null)
+        {
+            var seller = new Dictionary<string, object?> { ["@type"] = "RealEstateAgent", ["name"] = agency.Name, ["url"] = $"{folder}/{AgenciesPath}/{agency.Slug}" };
+            if (!string.IsNullOrWhiteSpace(agency.Phone)) seller["telephone"] = agency.Phone;
+            offer["seller"] = seller;
+        }
         var ld = new Dictionary<string, object?>
         {
             ["@context"] = "https://schema.org", ["@type"] = "RealEstateListing", ["name"] = l.Title, ["inLanguage"] = lang,
