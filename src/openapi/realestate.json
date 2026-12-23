@@ -995,6 +995,96 @@
         }
       }
     },
+    "/api/realestate/agent-profile": {
+      "get": {
+        "tags": [
+          "Agent profile"
+        ],
+        "summary": "Your own public entry in the property feed (Member), if you agreed to be listed.",
+        "operationId": "RealEstate_GetMyAgentProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Agent profile"
+        ],
+        "summary": "Agree to be listed (name and agency only). Phone and email are never shown.",
+        "operationId": "RealEstate_PublishAgentProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Agent profile"
+        ],
+        "operationId": "RealEstate_WithdrawAgentProfile",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/realestate/agent-profile/consent": {
+      "get": {
+        "tags": [
+          "Agent profile"
+        ],
+        "operationId": "RealEstate_GetAgentConsent",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentConsentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/public/pages": {
       "get": {
         "tags": [
@@ -1334,6 +1424,92 @@
   },
   "components": {
     "schemas": {
+      "AgentConsentDto": {
+        "required": [
+          "language",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentProfileDto": {
+        "required": [
+          "memberKey",
+          "displayName",
+          "officeUnitId",
+          "officeName",
+          "consentText",
+          "consentAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "memberKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "officeUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "officeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "consentText": {
+            "type": "string"
+          },
+          "consentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AgentProfileRequest": {
+        "required": [
+          "officeUnitId",
+          "consent",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "officeUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "consent": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "FeatureRequest": {
         "required": [
           "version",
@@ -2741,6 +2917,9 @@
     },
     {
       "name": "Locations"
+    },
+    {
+      "name": "Agent profile"
     },
     {
       "name": "Public"
