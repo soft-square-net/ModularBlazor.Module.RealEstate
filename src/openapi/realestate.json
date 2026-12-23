@@ -936,6 +936,48 @@
         }
       }
     },
+    "/api/realestate/leads/{id}/forward": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Pass a lead that was not delivered on to its agency again (the forwarder tries within a minute).",
+        "operationId": "RealEstate_RetryLeadForward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/leads/purge": {
       "post": {
         "tags": [
@@ -1819,7 +1861,7 @@
         "tags": [
           "Public"
         ],
-        "summary": "The consent text a visitor accepts before sending an enquiry, in their language.",
+        "summary": "The consent text a visitor accepts before sending an enquiry, in their language; name the listing (its public key) to get the text for that listing (an agency's listing on a portal has a two-party text).",
         "operationId": "RealEstate_LeadConsent",
         "parameters": [
           {
@@ -1827,6 +1869,14 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "listing",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2224,6 +2274,40 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "sourceName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forwardStatus": {
+            "$ref": "#/components/schemas/LeadForwardStatus"
+          },
+          "forwardAttempts": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "forwardedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "forwardError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "erasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -2249,6 +2333,10 @@
             ]
           }
         }
+      },
+      "LeadForwardStatus": {
+        "type": "integer",
+        "default": 0
       },
       "LeadPage": {
         "required": [
@@ -2340,6 +2428,18 @@
             "type": "boolean"
           },
           "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forwardedFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forwardedConsent": {
             "type": [
               "null",
               "string"

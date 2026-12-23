@@ -41,6 +41,37 @@ public sealed class LeadsPageTests : RealEstateTestContext
         cut.FindAll(".mn-facts dd")[1].GetAttribute("dir").ShouldBe("ltr"); // a phone number
     }
 
+    private IRenderedComponent<Leads> Opened(string id)
+    {
+        var cut = Loaded();
+        cut.InvokeAsync(() => cut.FindComponent<MudTailDataTable>().Instance.OnRowClick.InvokeAsync(id));
+        cut.WaitForAssertion(() => cut.Find("#mn-lead-status"));
+        return cut;
+    }
+
+    [Fact]
+    public void A_lead_passed_on_to_an_agency_says_so_and_shows_that_its_contact_details_were_erased()
+    {
+        var cut = Opened("6");
+
+        cut.Find("#mn-lead-forward").TextContent.ShouldStartWith("Delivered to the agency on");
+        cut.Find("#mn-lead-erased").TextContent.ShouldContain("the agency has them");
+        cut.Find(".mn-facts").TextContent.ShouldContain("agency:cairo");
+        cut.FindAll("#mn-forward-retry").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_lead_the_agency_refused_shows_why_and_can_be_tried_again_at_the_version_read()
+    {
+        var cut = Opened("7");
+
+        cut.Find("#mn-lead-forward").TextContent.ShouldBe("Not delivered: The agency no longer lists this property.");
+        cut.Find("#mn-forward-retry").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/realestate/leads/7/forward?version=3")));
+        cut.WaitForAssertion(() => cut.Find("#mn-lead-forward").TextContent.ShouldBe("Waiting to be sent to the agency."));
+    }
+
     [Fact]
     public void Following_up_sends_the_version_read_the_status_and_the_note()
     {

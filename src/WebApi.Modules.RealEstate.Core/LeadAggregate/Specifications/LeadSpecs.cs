@@ -54,3 +54,12 @@ public sealed class RecentLeadsSpec : Specification<Lead>
 {
     public RecentLeadsSpec(DateTimeOffset since) => Query.Where(l => l.CreatedAt >= since);
 }
+
+/// <summary>
+/// The leads that wait to be forwarded, oldest first, at most <paramref name="max"/>, tracked (the forwarder changes them). Which of them are due (<c>NextForwardAt</c>
+/// has passed) is decided by the forwarder, in memory, so the query is the same on every database engine.
+/// </summary>
+public sealed class PendingLeadsSpec : Specification<Lead>
+{
+    public PendingLeadsSpec(int max) => Query.Where(l => l.ForwardStatus == LeadForwardStatus.Pending).OrderBy(l => l.Id).Take(max);
+}

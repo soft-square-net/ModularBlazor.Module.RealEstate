@@ -57,6 +57,16 @@
         <dt>@L["Phone"]</dt><dd dir="ltr">@_lead.Phone</dd>
         <dt>@L["Email"]</dt><dd dir="ltr">@_lead.Email</dd>
         <dt>@L["Message"]</dt><dd dir="auto">@_lead.Message</dd>
+        @if (_lead.ErasedAt is not null)
+        {
+          <dt>@L["Contact details"]</dt><dd id="mn-lead-erased">@L["Erased on {0}: the agency has them.", When(_lead.ErasedAt.Value)]</dd>
+        }
+        @if (_lead.SourceName is not null)
+        {
+          <dt>@L["Passed on to"]</dt><dd dir="auto">@_lead.SourceName</dd>
+          <dt>@L["Forwarding"]</dt>
+          <dd id="mn-lead-forward">@ForwardText(_lead)</dd>
+        }
         <dt>@L["Listing"]</dt><dd>#@_lead.ListingId</dd>
         <dt>@L["Received"]</dt><dd>@When(_lead.CreatedAt)</dd>
         <dt>@L["Kept until"]</dt><dd>@When(_lead.ExpiresAt)</dd>
@@ -83,6 +93,10 @@
         <div class="mn-row-actions">
           <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _lead = null">@L["Close"]</button>
+          @if (_lead.ForwardStatus == ForwardFailed)
+          {
+            <button type="button" id="mn-forward-retry" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="RetryForwardAsync" disabled="@Busy">@L["Try again"]</button>
+          }
           @if (!_confirmErase)
           {
             <button type="button" id="mn-erase" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _confirmErase = true" disabled="@Busy">@L["Erase"]</button>
@@ -116,6 +130,29 @@
   [
     new(0, "New"), new(1, "Contacted"), new(2, "Qualified"), new(3, "Closed"), new(4, "Spam"),
   ];
+
+  // The forwarding values of the API (LeadForwardStatus).
+  private const int ForwardPending = 1, ForwardDelivered = 2, ForwardFailed = 3;
+
+  private string ForwardText(LeadDto l) => l.ForwardStatus switch
+  {
+    ForwardDelivered => L["Delivered to the agency on {0}.", When(l.ForwardedAt ?? l.UpdatedAt)].Value,
+    ForwardFailed => L["Not delivered: {0}", l.ForwardError ?? ""].Value,
+    ForwardPending when l.ForwardAttempts > 0 => L["Waiting to be sent again (tried {0} times): {1}", l.ForwardAttempts, l.ForwardError ?? ""].Value,
+    ForwardPending => L["Waiting to be sent to the agency."].Value,
+    _ => "",
+  };
+
+  private async Task RetryForwardAsync()
+  {
+    if (_lead is null) return;
+    var lead = _lead;
+    await RunAsync(async () =>
+    {
+      _lead = await Api.RetryLeadForwardAsync(lead.Id, lead.Version);
+      await MudTail.ToastAsync(L["Lead #{0} will be sent again.", lead.Id], "success");
+    }, then: LoadAsync);
+  }
 
   private string StatusText(int status) => L[Statuses.FirstOrDefault(s => s.Key == status).Value ?? "New"];
 
@@ -164,7 +201,7 @@
   {
     id = l.Id.ToString(),
     name = l.Name,
-    contact = string.Join(" · ", new[] { l.Phone, l.Email }.Where(c => !string.IsNullOrEmpty(c))),
+    contact = l.ErasedAt is not null ? L["Erased (with the agency)"].Value : string.Join(" · ", new[] { l.Phone, l.Email }.Where(c => !string.IsNullOrEmpty(c))),
     listing = "#" + l.ListingId,
     status = StatusText(l.Status),
     received = When(l.CreatedAt),

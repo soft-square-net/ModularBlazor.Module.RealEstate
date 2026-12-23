@@ -183,6 +183,14 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// Pass a lead that was not delivered on to its agency again (the forwarder tries within a minute).
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<LeadDto> RetryLeadForwardAsync(int id, int version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Delete the enquiries past their retention time (up to 1000 per call).
         /// </summary>
         /// <returns>OK</returns>
@@ -356,11 +364,11 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The consent text a visitor accepts before sending an enquiry, in their language.
+        /// The consent text a visitor accepts before sending an enquiry, in their language; name the listing (its public key) to get the text for that listing (an agency's listing on a portal has a two-party text).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<LeadConsentDto> LeadConsentAsync(string? lang = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<LeadConsentDto> LeadConsentAsync(string? lang = null, System.Guid? listing = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -2227,6 +2235,92 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
                         if (status_ == 204)
                         {
                             return;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new RealEstateApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Pass a lead that was not delivered on to its agency again (the forwarder tries within a minute).
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<LeadDto> RetryLeadForwardAsync(int id, int version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (version == null)
+                throw new System.ArgumentNullException("version");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/realestate/leads/{id}/forward"
+                    urlBuilder_.Append("api/realestate/leads/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/forward");
+                    urlBuilder_.Append('?');
+                    urlBuilder_.Append(System.Uri.EscapeDataString("version")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(version, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<LeadDto>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new RealEstateApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
                         }
                         else
                         {
@@ -4275,11 +4369,11 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The consent text a visitor accepts before sending an enquiry, in their language.
+        /// The consent text a visitor accepts before sending an enquiry, in their language; name the listing (its public key) to get the text for that listing (an agency's listing on a portal has a two-party text).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="RealEstateApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<LeadConsentDto> LeadConsentAsync(string? lang = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<LeadConsentDto> LeadConsentAsync(string? lang = null, System.Guid? listing = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -4298,6 +4392,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
                     if (lang != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("lang")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(lang, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (listing != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("listing")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(listing, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -4855,6 +4953,24 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
         [System.Text.Json.Serialization.JsonPropertyName("version")]
         public int Version { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("sourceName")]
+        public string? SourceName { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardStatus")]
+        public int? ForwardStatus { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardAttempts")]
+        public int? ForwardAttempts { get; set; } = 0;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardedAt")]
+        public System.DateTimeOffset? ForwardedAt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardError")]
+        public string? ForwardError { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("erasedAt")]
+        public System.DateTimeOffset? ErasedAt { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -4964,6 +5080,12 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("website")]
         public string? Website { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardedFrom")]
+        public string? ForwardedFrom { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("forwardedConsent")]
+        public string? ForwardedConsent { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

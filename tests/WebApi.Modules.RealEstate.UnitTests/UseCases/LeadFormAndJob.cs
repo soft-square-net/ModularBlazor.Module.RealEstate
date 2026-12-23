@@ -34,7 +34,7 @@ public class LeadFormAndJob
     private PostPublicFormHandler Poster(Listing? listing)
     {
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(listing);
-        return new(_listings, _sender, Options.Create(_settings));
+        return new(_listings, NoAgencies(), _sender, Options.Create(_settings));
     }
 
     private static Dictionary<string, string> Fields(Listing l, string consent = "on") => new()
@@ -42,7 +42,7 @@ public class LeadFormAndJob
         ["listing"] = l.ListingKey.ToString(), ["name"] = "منى", ["phone"] = "01001234567", ["message"] = "هل ما زالت متاحة؟", ["consent"] = consent, ["website"] = ""
     };
 
-    private static IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency> NoAgencies()
+    internal static IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency> NoAgencies()
     {
         var agencies = Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>>();
         agencies.ListAsync(Arg.Any<ISpecification<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>>(), Arg.Any<CancellationToken>()).Returns(new List<soft.square.net.WebApi.Modules.RealEstate.Core.PortalAgencyAggregate.PortalAgency>());

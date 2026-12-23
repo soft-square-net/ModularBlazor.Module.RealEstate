@@ -13,6 +13,15 @@ public enum LeadStatus
     Spam = 4
 }
 
+/// <summary>Where a portal's lead is on its way to the agency that owns the listing. <see cref="None"/>: not a forwarded lead (the portal's own listing).</summary>
+public enum LeadForwardStatus
+{
+    None = 0,
+    Pending = 1,
+    Delivered = 2,
+    Failed = 3
+}
+
 /// <summary>What a visitor sends to ask about a listing: personal data, so it is minimal and always carries the consent text the visitor saw.</summary>
 public sealed record LeadInput(string Name, string? Phone, string? Email, string? Message, string ConsentText, string Language);
 
@@ -31,6 +40,10 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
     public const int ConsentMaxLength = 600;
     public const int UserIdLength = 128;
     public const int LanguageMaxLength = 8;
+    public const int SourceNameMaxLength = 64;
+    public const int ForwardErrorMaxLength = 200;
+    /// <summary>A forward that failed this many times in a row is given up: staff see "not delivered" and may try again.</summary>
+    public const int MaxForwardAttempts = 8;
 
     private Lead() { } // EF Core
 
@@ -57,7 +70,33 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
     public DateTimeOffset ExpiresAt { get; private set; }
     public int Version { get; private set; }
 
-    public static Lead Create(int listingId, string agentKey, LeadInput input, DateTimeOffset now, int retentionMonths)
+    /// <summary>For a lead about an agency's listing on a portal: the agency's source name (<c>agency:slug</c>). Null for the portal's own listings.</summary>
+    public string? SourceName { get; private set; }
+    public LeadForwardStatus ForwardStatus { get; private set; }
+    public int ForwardAttempts { get; private set; }
+    /// <summary>When the forwarder tries next (while <see cref="ForwardStatus"/> is Pending).</summary>
+    public DateTimeOffset? NextForwardAt { get; private set; }
+    public DateTimeOffset? ForwardedAt { get; private set; }
+    /// <summary>Why the last attempt failed (a safe sentence: no body, no secret).</summary>
+    public string? ForwardError { get; private set; }
+    /// <summary>When the contact details were erased (after the agency accepted the lead); the consent record stays.</summary>
+    public DateTimeOffset? ErasedAt { get; private set; }
+
+    /// <summary>
+    /// The wait before attempt number <paramref name="attempt"/> (1 is the first retry): 1 minute, then 5, 30, 2 hours, 6, 12, 24 hours.
+    /// </summary>
+    public static TimeSpan Backoff(int attempt) => attempt switch
+    {
+        <= 1 => TimeSpan.FromMinutes(1),
+        2 => TimeSpan.FromMinutes(5),
+        3 => TimeSpan.FromMinutes(30),
+        4 => TimeSpan.FromHours(2),
+        5 => TimeSpan.FromHours(6),
+        6 => TimeSpan.FromHours(12),
+        _ => TimeSpan.FromHours(24)
+    };
+
+    public static Lead Create(int listingId, string agentKey, LeadInput input, DateTimeOffset now, int retentionMonths, string? sourceName = null, string? note = null)
     {
         var name = (input.Name ?? "").Trim();
         if (name.Length is 0 or > NameMaxLength) throw new DomainException($"Give a name of 1 to {NameMaxLength} characters.");
@@ -73,8 +112,16 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
         var language = string.IsNullOrWhiteSpace(input.Language) ? "ar" : input.Language.Trim().ToLowerInvariant();
         if (language.Length > LanguageMaxLength) throw new DomainException("The language code is too long.");
 
+        if (sourceName is { Length: > SourceNameMaxLength }) throw new DomainException("The source name is too long.");
+        var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (text is { Length: > NoteMaxLength }) throw new DomainException($"The note is at most {NoteMaxLength} characters.");
+
         return new Lead
         {
+            SourceName = string.IsNullOrWhiteSpace(sourceName) ? null : sourceName,
+            ForwardStatus = string.IsNullOrWhiteSpace(sourceName) ? LeadForwardStatus.None : LeadForwardStatus.Pending,
+            NextForwardAt = string.IsNullOrWhiteSpace(sourceName) ? null : now,
+            Note = text,
             ListingId = listingId,
             AgentKey = agentKey,
             Status = LeadStatus.New,
@@ -90,6 +137,58 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
             ExpiresAt = now.AddMonths(retentionMonths)
         };
     }
+
+    /// <summary>The agency accepted the lead: it is delivered, and the portal erases the contact details it has no use for any more.</summary>
+    public void ForwardSucceeded(DateTimeOffset now)
+    {
+        if (ForwardStatus != LeadForwardStatus.Pending) throw new DomainException("Only a lead that waits to be forwarded can be delivered.");
+        ForwardStatus = LeadForwardStatus.Delivered;
+        ForwardedAt = now;
+        NextForwardAt = null;
+        ForwardError = null;
+        ForwardAttempts++;
+        Name = "";
+        Phone = null;
+        Email = null;
+        Message = null;
+        Note = null;
+        ErasedAt = now;
+        UpdatedAt = now;
+        Version++;
+    }
+
+    /// <summary>
+    /// An attempt failed. A permanent failure (the agency refused the lead for good) or the last allowed attempt ends the forwarding (Failed: the contact
+    /// details stay, so staff can answer the visitor or try again); any other failure schedules the next attempt with a back-off.
+    /// </summary>
+    public void ForwardFailed(string error, bool permanent, DateTimeOffset now)
+    {
+        if (ForwardStatus != LeadForwardStatus.Pending) throw new DomainException("Only a lead that waits to be forwarded can fail.");
+        ForwardAttempts++;
+        ForwardError = Shorten(error);
+        UpdatedAt = now;
+        Version++;
+        if (permanent || ForwardAttempts >= MaxForwardAttempts)
+        {
+            ForwardStatus = LeadForwardStatus.Failed;
+            NextForwardAt = null;
+        }
+        else NextForwardAt = now + Backoff(ForwardAttempts);
+    }
+
+    /// <summary>Staff try a lead that was given up on again (it still has its contact details).</summary>
+    public void RetryForward(DateTimeOffset now)
+    {
+        if (ForwardStatus != LeadForwardStatus.Failed) throw new DomainException("Only a lead that was not delivered can be forwarded again.");
+        ForwardStatus = LeadForwardStatus.Pending;
+        ForwardAttempts = 0;
+        ForwardError = null;
+        NextForwardAt = now;
+        UpdatedAt = now;
+        Version++;
+    }
+
+    private static string Shorten(string text) => string.IsNullOrWhiteSpace(text) ? "unknown error" : text.Length > ForwardErrorMaxLength ? text[..ForwardErrorMaxLength] : text;
 
     /// <summary>Follow-up: the status and the agent's private note.</summary>
     public void Follow(LeadStatus status, string? note, DateTimeOffset now)

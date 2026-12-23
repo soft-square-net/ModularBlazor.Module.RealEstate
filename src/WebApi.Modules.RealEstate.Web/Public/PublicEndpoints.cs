@@ -44,21 +44,21 @@ public static class PublicEndpoints
             })
             .AllowAnonymous().WithName("RealEstate_PublicWidget").WithSummary("An HTML fragment for Module.Widgets: featured or latest listings on the market.");
 
-        pub.MapGet("/lead-consent", async (ISender sender, CancellationToken ct, string? lang = null) => (await sender.Send(new GetLeadConsentQuery(lang), ct)).ToOkResult())
-            .AllowAnonymous().WithName("RealEstate_LeadConsent").WithSummary("The consent text a visitor accepts before sending an enquiry, in their language.");
+        pub.MapGet("/lead-consent", async (ISender sender, CancellationToken ct, string? lang = null, Guid? listing = null) => (await sender.Send(new GetLeadConsentQuery(lang, listing), ct)).ToOkResult())
+            .AllowAnonymous().WithName("RealEstate_LeadConsent").WithSummary("The consent text a visitor accepts before sending an enquiry, in their language; name the listing (its public key) to get the text for that listing (an agency's listing on a portal has a two-party text).");
 
         pub.MapPost("/leads", async (HttpContext http, LeadRequest body, ISender sender, CancellationToken ct) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
-                return (await sender.Send(new SubmitLeadCommand(body.ListingKey, body.Name, body.Phone, body.Email, body.Message, body.Language, body.Consent, body.Website), ct)).ToOkResult();
+                return (await sender.Send(new SubmitLeadCommand(body.ListingKey, body.Name, body.Phone, body.Email, body.Message, body.Language, body.Consent, body.Website, body.ForwardedFrom, body.ForwardedConsent), ct)).ToOkResult();
             })
             .AllowAnonymous().WithName("RealEstate_SubmitLead")
             .WithSummary("A visitor's enquiry about a listing on the market (needs the consent box ticked; 503 when too many came in this hour).");
     }
 }
 
-/// <summary>What a visitor sends: the listing's public key, who they are, how to answer, and consent. <c>Website</c> is a honeypot: leave it empty.</summary>
-public sealed record LeadRequest(Guid ListingKey, string? Name, string? Phone, string? Email, string? Message, string? Language, bool Consent, string? Website = null);
+/// <summary>What a visitor sends: the listing's public key, who they are, how to answer, and consent. <c>Website</c> is a honeypot: leave it empty. <c>ForwardedFrom</c> and <c>ForwardedConsent</c> are for a portal that passes an enquiry on: they are kept in the lead's private note, as the sender's claim.</summary>
+public sealed record LeadRequest(Guid ListingKey, string? Name, string? Phone, string? Email, string? Message, string? Language, bool Consent, string? Website = null, string? ForwardedFrom = null, string? ForwardedConsent = null);
 
 /// <summary>What Module.Site forwards from a posted form: the fields as the reader sent them (and nothing of the reader's request).</summary>
 public sealed record PagePost(Dictionary<string, string>? Fields);

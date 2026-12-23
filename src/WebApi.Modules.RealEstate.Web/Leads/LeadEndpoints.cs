@@ -45,6 +45,19 @@ public sealed class Follow : IEndpoint
         (await sender.Send(new FollowLeadCommand(id, body.Version, body.Status, body.Note), ct)).ToOkResult();
 }
 
+/// <summary>POST /leads/{id}/forward?version=: try to pass a lead that was not delivered on to its agency again.</summary>
+public sealed class RetryForward : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder leads) =>
+        leads.MapPost("/{id:int}/forward", HandleAsync)
+            .RequirePermission(RealEstatePermissions.Leads)
+            .WithName("RealEstate_RetryLeadForward")
+            .WithSummary("Pass a lead that was not delivered on to its agency again (the forwarder tries within a minute).");
+
+    private static async Task<Results<Ok<LeadDto>, ProblemHttpResult>> HandleAsync(int id, int version, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new RetryLeadForwardCommand(id, version), ct)).ToOkResult();
+}
+
 /// <summary>DELETE /leads/{id}?version=: erase an enquiry on the visitor's request; 204.</summary>
 public sealed class Delete : IEndpoint
 {

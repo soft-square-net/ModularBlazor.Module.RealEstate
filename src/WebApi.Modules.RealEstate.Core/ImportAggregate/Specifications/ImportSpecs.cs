@@ -23,3 +23,9 @@ public sealed class ImportedLiveBySourceSpec : Specification<ImportedListing>
 {
     public ImportedLiveBySourceSpec(string sourceName, int take) => Query.Where(r => r.SourceName == sourceName && r.TakenDownAt == null).OrderBy(r => r.Id).Take(take);
 }
+
+/// <summary>The row of a listing that was imported (tracked: not changed by the reader), by the local listing's id.</summary>
+public sealed class ImportedByListingSpec : SingleResultSpecification<ImportedListing>
+{
+    public ImportedByListingSpec(int listingId) => Query.Where(r => r.ListingId == listingId).AsNoTracking();
+}

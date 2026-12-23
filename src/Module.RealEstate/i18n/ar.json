@@ -260,5 +260,16 @@
   "User the imported listings belong to": "المستخدم الذي تتبعه الإعلانات المستوردة",
   "Website (https)": "الموقع (https)",
   "Yes, delete": "نعم، احذف",
-  "{0} minutes": "{0} دقيقة"
+  "{0} minutes": "{0} دقيقة",
+  "Contact details": "بيانات التواصل",
+  "Erased on {0}: the agency has them.": "مُحيت في {0}: أصبحت لدى الوكالة.",
+  "Passed on to": "أُحيل إلى",
+  "Forwarding": "الإحالة",
+  "Delivered to the agency on {0}.": "سُلّم إلى الوكالة في {0}.",
+  "Not delivered: {0}": "لم يُسلَّم: {0}",
+  "Waiting to be sent again (tried {0} times): {1}": "بانتظار إعادة الإرسال (جُرّب {0} مرات): {1}",
+  "Waiting to be sent to the agency.": "بانتظار الإرسال إلى الوكالة.",
+  "Lead #{0} will be sent again.": "سيُعاد إرسال الاستفسار رقم {0}.",
+  "Try again": "حاول مرة أخرى",
+  "Erased (with the agency)": "مُحيت (لدى الوكالة)"
 }
