@@ -22,7 +22,7 @@ public sealed class PortalDuplicatesPageTests : RealEstateTestContext
         var second = cut.Find("li[data-listing='12']");
         second.TextContent.ShouldContain("Hidden on this portal: Duplicate");
         second.QuerySelector(".mn-dup-show").ShouldNotBeNull();
-        first.QuerySelector("strong")!.GetAttribute("dir").ShouldBe("auto");
+        first.QuerySelector("strong bdi")!.TextContent.ShouldNotBeNullOrEmpty();
     }
 
     [Fact]
