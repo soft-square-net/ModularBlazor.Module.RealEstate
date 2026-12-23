@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json.Nodes;
+using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate.Specifications;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
@@ -11,12 +13,24 @@ public sealed record ResoPage(IReadOnlyList<JsonObject> Items, int? Count, int? 
 public static class ResoWriter
 {
     /// <summary>One listing as a RESO <c>Property</c> record: the selected fields (all when none), and its media when expanded.</summary>
-    public static JsonObject Property(Listing l, ResoQuery q)
+    public static JsonObject Property(Listing l, ResoQuery q, IReadOnlyDictionary<string, AgentProfile>? agents = null)
     {
         var record = new JsonObject();
-        foreach (var field in q.Select ?? ResoModel.Property) record[field.Name] = field.Read(l);
+        AgentProfile? agent = null;
+        if (agents is not null) agents.TryGetValue(l.ListAgentKey, out agent);
+        foreach (var field in q.Select ?? ResoModel.Property)
+            record[field.Name] = field.ReadAgent is { } fromAgent ? (agent is null ? null : fromAgent(agent)) : field.Read(l);
         if (q.ExpandMedia) record["Media"] = ResoModel.MediaOf(l);
         return record;
+    }
+
+    /// <summary>The profiles of the agents of these listings who agreed to be listed, by user id; empty when no selected field needs them.</summary>
+    public static async Task<IReadOnlyDictionary<string, AgentProfile>> AgentsAsync(IReadRepository<AgentProfile> profiles, ResoQuery q, IEnumerable<Listing> rows, CancellationToken ct)
+    {
+        if (!(q.Select ?? ResoModel.Property).Any(f => f.ReadAgent is not null)) return new Dictionary<string, AgentProfile>();
+        var users = rows.Select(l => l.ListAgentKey).Where(u => u.Length > 0).Distinct().ToList();
+        if (users.Count == 0) return new Dictionary<string, AgentProfile>();
+        return (await profiles.ListAsync(new AgentProfilesByUsersSpec(users), ct)).ToDictionary(p => p.UserId);
     }
 
     public static (Expression<Func<Listing, object?>> Key, bool Descending) Key(ResoOrder o)
@@ -32,7 +46,7 @@ public static class ResoWriter
 /// </summary>
 public sealed record GetResoPropertiesQuery(ResoOptions Options) : IQuery<Result<ResoPage>>;
 
-public sealed class GetResoPropertiesHandler(IReadRepository<Listing> listings) : IQueryHandler<GetResoPropertiesQuery, Result<ResoPage>>
+public sealed class GetResoPropertiesHandler(IReadRepository<Listing> listings, IReadRepository<AgentProfile> profiles) : IQueryHandler<GetResoPropertiesQuery, Result<ResoPage>>
 {
     public async ValueTask<Result<ResoPage>> Handle(GetResoPropertiesQuery request, CancellationToken ct)
     {
@@ -51,14 +65,15 @@ public sealed class GetResoPropertiesHandler(IReadRepository<Listing> listings) 
             next = q.Skip + q.Top;
         }
         int? count = q.Count ? await listings.CountAsync(new ResoPropertiesSpec(q.Filter, [], 0, 0, false, paged: false), ct) : null;
-        return new ResoPage([.. rows.Select(l => ResoWriter.Property(l, q))], count, next);
+        var agents = await ResoWriter.AgentsAsync(profiles, q, rows, ct);
+        return new ResoPage([.. rows.Select(l => ResoWriter.Property(l, q, agents))], count, next);
     }
 }
 
 /// <summary><c>GET Property('key')</c>: one listing on the market; NotFound for a draft, a sold one or an unknown key.</summary>
 public sealed record GetResoPropertyQuery(Guid Key, string? Select, string? Expand) : IQuery<Result<JsonObject>>;
 
-public sealed class GetResoPropertyHandler(IReadRepository<Listing> listings) : IQueryHandler<GetResoPropertyQuery, Result<JsonObject>>
+public sealed class GetResoPropertyHandler(IReadRepository<Listing> listings, IReadRepository<AgentProfile> profiles) : IQueryHandler<GetResoPropertyQuery, Result<JsonObject>>
 {
     public async ValueTask<Result<JsonObject>> Handle(GetResoPropertyQuery request, CancellationToken ct)
     {
@@ -66,6 +81,7 @@ public sealed class GetResoPropertyHandler(IReadRepository<Listing> listings) : 
         try { q = ResoQueryReader.Read(new ResoOptions(Select: request.Select, Expand: request.Expand)); }
         catch (ResoQueryException e) { return Result<JsonObject>.Invalid(new ValidationError("query", e.Message)); }
         var listing = await listings.FirstOrDefaultAsync(new ResoPropertyByKeySpec(request.Key, q.ExpandMedia), ct);
-        return listing is null ? Result<JsonObject>.NotFound() : ResoWriter.Property(listing, q);
+        if (listing is null) return Result<JsonObject>.NotFound();
+        return ResoWriter.Property(listing, q, await ResoWriter.AgentsAsync(profiles, q, [listing], ct));
     }
 }

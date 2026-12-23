@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Reso;
@@ -15,8 +16,9 @@ public enum EdmKind { String, Int32, Decimal, Double, Boolean, DateTimeOffset }
 /// </summary>
 public sealed class ResoField
 {
-    internal ResoField(string name, EdmKind kind, string member, Func<Listing, JsonNode?> read, bool queryable = true)
+    internal ResoField(string name, EdmKind kind, string member, Func<Listing, JsonNode?> read, bool queryable = true, Func<AgentProfile, JsonNode?>? readAgent = null)
     {
+        ReadAgent = readAgent;
         Queryable = queryable;
         Name = name;
         Kind = kind;
@@ -34,6 +36,8 @@ public sealed class ResoField
     public string Member { get; }
     public Type ClrType { get; }
     public Func<Listing, JsonNode?> Read { get; }
+    /// <summary>Set for a field that comes from the listing's agent (<c>ListAgentKey</c>, <c>ListOfficeKey</c>): it is written only when that agent agreed to be listed, and is null otherwise.</summary>
+    public Func<AgentProfile, JsonNode?>? ReadAgent { get; }
 }
 
 /// <summary>
@@ -92,7 +96,10 @@ public static class ResoModel
         new("Longitude", EdmKind.Double, nameof(Listing.Longitude), l => Of(l.Longitude)),
         new("PublicRemarks", EdmKind.String, nameof(Listing.PublicRemarks), l => Of(l.PublicRemarks)),
         new("OnMarketDate", EdmKind.DateTimeOffset, nameof(Listing.OnMarketDate), l => Of(l.OnMarketDate)),
-        new("ModificationTimestamp", EdmKind.DateTimeOffset, nameof(Listing.ModificationTimestamp), l => Of(l.ModificationTimestamp))
+        new("ModificationTimestamp", EdmKind.DateTimeOffset, nameof(Listing.ModificationTimestamp), l => Of(l.ModificationTimestamp)),
+        // The agent's own user id is never published: these are the feed's keys of the agent's profile, and only while the agent is listed.
+        new("ListAgentKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, queryable: false, readAgent: p => Of(p.MemberKey.ToString())),
+        new("ListOfficeKey", EdmKind.String, nameof(Listing.ListAgentKey), _ => null, queryable: false, readAgent: p => p.OfficeUnitId is { } unit ? Of(ResoMembers.OfficeKey(unit)) : null)
     ];
 
     public static ResoField? Find(string name) => Property.FirstOrDefault(f => f.Name == name);

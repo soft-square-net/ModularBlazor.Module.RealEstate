@@ -142,7 +142,9 @@ public sealed class ResoQueryTests
         record["LivingAreaUnits"]!.ToString().ShouldBe("Square Meters");
         record["ModificationTimestamp"]!.ToString().ShouldEndWith("Z");
         record.Select(p => p.Key).ShouldBe(ResoModel.Property.Select(f => f.Name));
-        record.ContainsKey("ListAgentKey").ShouldBeFalse();
+        record["ListAgentKey"].ShouldBeNull();
+        record["ListOfficeKey"].ShouldBeNull();
+        record.ToJsonString().ShouldNotContain(l.ListAgentKey);
         record.ContainsKey("Media").ShouldBeFalse();
     }
 
