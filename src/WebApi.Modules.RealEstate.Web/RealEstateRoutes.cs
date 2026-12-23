@@ -62,6 +62,8 @@ public sealed class RealEstateRoutes : ICarterModule
         Portal.TestAgency.Map(portal);
         Portal.DeleteAgency.Map(portal);
         Portal.RestoreAgency.Map(portal);
+        Portal.ListDuplicates.Map(portal);
+        Portal.SetListingHidden.Map(portal);
 
         var locations = app.MapGroup("/locations").WithTags("Locations").AddEndpointFilter<RealEstateProblemsFilter>();
 

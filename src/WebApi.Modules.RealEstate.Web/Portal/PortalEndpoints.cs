@@ -116,3 +116,31 @@ public sealed class GetAgreement : IEndpoint
             .RequirePermission(RealEstatePermissions.Portal)
             .WithName("RealEstate_GetPortalAgreement");
 }
+
+/// <summary>GET /portal/duplicates: groups of listings of different agencies that look like the same property (a heuristic; nothing is hidden by it).</summary>
+public sealed class ListDuplicates : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder portal) =>
+        portal.MapGet("/duplicates", HandleAsync)
+            .RequirePermission(RealEstatePermissions.Portal)
+            .WithName("RealEstate_ListPossibleDuplicates")
+            .WithSummary("Possible duplicates among the agencies' on-market listings: same purpose, type and city, area within 3%, price within 5%, and within 100 m when both have coordinates. A heuristic for staff.");
+
+    private static async Task<Results<Ok<IReadOnlyList<DuplicateGroup>>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListPossibleDuplicatesQuery(), ct)).ToOkResult();
+}
+
+/// <summary>The request body of hiding a listing on the portal or showing it again.</summary>
+public sealed record ListingHidden(int Version, bool Hidden, string? Note);
+
+public sealed class SetListingHidden : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder portal) =>
+        portal.MapPost("/listings/{id:int}/hidden", HandleAsync)
+            .RequirePermission(RealEstatePermissions.Portal)
+            .WithName("RealEstate_SetListingPortalHidden")
+            .WithSummary("Hide an imported listing on the portal (off every public page, feed and the RESO endpoint) or show it again. The agency's own data is not touched.");
+
+    private static async Task<Results<Ok<DuplicateEntry>, ProblemHttpResult>> HandleAsync(int id, ListingHidden body, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SetListingPortalHiddenCommand(id, body.Version, body.Hidden, body.Note), ct)).ToOkResult();
+}

@@ -1,0 +1,76 @@
+@page "/realestate/portal/duplicates"
+@inherits RealEstatePageBase
+
+@*
+  Possible duplicates among the agencies' listings (GET /api/realestate/portal/duplicates, needs realestate.portal). A heuristic: same purpose, type and
+  city, area within 3%, price within 5%, within 100 m when both have coordinates. Nothing is merged or hidden by it: staff may hide one listing of a group
+  on this portal (POST /portal/listings/{id}/hidden), with a short note, and show it again. The agency's own data is never touched.
+*@
+
+<PageHeader Title="@L["Possible duplicates"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Listings of different agencies that look like the same property (same type and city, area within 3%, price within 5%). This is a guess: nothing is hidden for you. Needs realestate.portal."]
+    </p>
+    <div class="mn-actions">
+      <button type="button" id="mn-dup-refresh" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_groups is { Count: 0 })
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" id="mn-dup-none">@L["No possible duplicates."]</p>
+  }
+  else if (_groups is not null)
+  {
+    @foreach (var (group, index) in _groups.Select((g, i) => (g, i)))
+    {
+      <section class="mud-paper mud-elevation-2 mn-card" data-group="@index">
+        <h2 class="mud-typography mud-typography-h6">@L["Group {0}: {1} listings", index + 1, group.Items.Count]</h2>
+        <ul class="mn-list">
+          @foreach (var item in group.Items)
+          {
+            <li data-listing="@item.Id">
+              <strong dir="auto">@item.Title</strong>
+              <span class="mn-muted" dir="ltr">@item.Agency · @item.City · @item.Area m² · @item.Price @item.Currency</span>
+              @if (item.Hidden)
+              {
+                <span class="mn-muted">@L["Hidden on this portal"]@(string.IsNullOrEmpty(item.HiddenNote) ? "" : ": " + item.HiddenNote)</span>
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small mn-dup-show" @onclick="() => SetAsync(item, false)" disabled="@Busy">@L["Show again"]</button>
+              }
+              else
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small mn-dup-hide" @onclick="() => SetAsync(item, true)" disabled="@Busy">@L["Hide on this portal"]</button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private List<DuplicateGroup>? _groups;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _groups = [.. await Api.ListPossibleDuplicatesAsync()]);
+
+  private async Task SetAsync(DuplicateEntry item, bool hidden) =>
+    await RunAsync(async () =>
+    {
+      await Api.SetListingPortalHiddenAsync(item.Id, new ListingHidden { Version = item.Version, Hidden = hidden, Note = hidden ? L["Duplicate of another agency's listing"].Value : null });
+      await MudTail.ToastAsync(hidden ? L["Hidden on this portal."] : L["Shown again."], "success");
+    }, then: LoadAsync);
+}

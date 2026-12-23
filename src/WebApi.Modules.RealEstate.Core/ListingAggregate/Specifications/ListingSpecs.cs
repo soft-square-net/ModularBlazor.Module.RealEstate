@@ -18,7 +18,7 @@ public sealed class ListingReadByIdSpec : SingleResultSpecification<Listing>
 public sealed class ListingOnMarketByKeySpec : SingleResultSpecification<Listing>
 {
     public ListingOnMarketByKeySpec(Guid key) =>
-        Query.Where(l => l.ListingKey == key && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon)).AsNoTracking();
+        Query.Where(l => l.ListingKey == key && l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon)).AsNoTracking();
 }
 
 /// <summary>What a list can be narrowed by. Every part is optional; <c>Text</c> matches title, city, address and description.</summary>
@@ -70,7 +70,7 @@ public sealed class ListingsPageSpec : Specification<Listing>
         var q = Query;
         if (visibility is { } v) q.Where(VisibleTo(v));
         // The public site shows only what is on the market (Active, Coming Soon), whatever else is asked for.
-        if (filter.PublicOnly) q.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
+        if (filter.PublicOnly) q.Where(l => l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
         if (filter.Status is { } status) q.Where(l => l.Status == status);
         if (filter.Purpose is { } purpose) q.Where(l => l.Purpose == purpose);
         if (!string.IsNullOrWhiteSpace(filter.City))
@@ -112,7 +112,7 @@ public sealed class ListingsPageSpec : Specification<Listing>
 public sealed class PublicFeedSpec : Specification<Listing>
 {
     public PublicFeedSpec(int page, int pageSize) =>
-        Query.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon)
+        Query.Where(l => l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon))
             .OrderBy(l => l.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking();
 }
 
@@ -126,7 +126,7 @@ public sealed class ResoPropertiesSpec : Specification<Listing>
     public ResoPropertiesSpec(System.Linq.Expressions.Expression<Func<Listing, bool>>? filter,
         IReadOnlyList<(System.Linq.Expressions.Expression<Func<Listing, object?>> Key, bool Descending)> order, int skip, int take, bool media, bool paged = true)
     {
-        Query.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
+        Query.Where(l => l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
         if (filter is not null) Query.Where(filter);
         if (paged)
         {
@@ -146,7 +146,7 @@ public sealed class ResoPropertyByKeySpec : SingleResultSpecification<Listing>
 {
     public ResoPropertyByKeySpec(Guid key, bool media)
     {
-        Query.Where(l => l.ListingKey == key && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
+        Query.Where(l => l.ListingKey == key && l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
         if (media) Query.Include(l => l.Media);
         Query.AsNoTracking();
     }
@@ -158,7 +158,7 @@ public sealed class PublicWidgetSpec : Specification<Listing>
     public PublicWidgetSpec(bool featuredOnly, ListingPurpose? purpose, string? city, string? propertyType, int limit)
     {
         var q = Query;
-        q.Where(l => l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon);
+        q.Where(l => l.PortalHiddenAt == null && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon));
         if (featuredOnly) q.Where(l => l.IsFeatured);
         if (purpose is { } p) q.Where(l => l.Purpose == p);
         if (!string.IsNullOrWhiteSpace(city))
@@ -196,4 +196,15 @@ public sealed class DueListingsSpec : Specification<Listing>
                       || (l.Status == ListingStatus.Active && l.ExpirationDate != null && l.ExpirationDate <= now)
                       || (l.IsFeatured && l.FeaturedUntil != null && l.FeaturedUntil <= now))
             .OrderBy(l => l.Id).Take(max);
+}
+
+/// <summary>
+/// What the portal compares to find possible duplicates: the on-market listings that came from agencies (hidden ones too, so staff can show them again),
+/// at most <paramref name="max"/>, not tracked.
+/// </summary>
+public sealed class AgencyListingsOnMarketSpec : Specification<Listing>
+{
+    public AgencyListingsOnMarketSpec(int max) =>
+        Query.Where(l => l.SourceName != null && l.SourceName.StartsWith("agency:") && (l.Status == ListingStatus.Active || l.Status == ListingStatus.ComingSoon))
+            .OrderBy(l => l.Id).Take(max).AsNoTracking();
 }

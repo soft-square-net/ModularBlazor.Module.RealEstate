@@ -36,6 +36,14 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>For an imported listing: the import source it came from (a configured source's name, or <c>agency:slug</c> for a portal agency); null for a local one. The public page says "Listed by" with it, and the search can be narrowed by it.</summary>
     public string? SourceName { get; private set; }
     public const int SourceNameLength = 64;
+    public const int HiddenNoteLength = 200;
+
+    /// <summary>
+    /// When the portal's staff hid this imported listing (for example as a duplicate of another agency's). A portal-side flag only: the source is not touched and
+    /// the importer never changes it. A hidden listing is off every public page, feed, widget and the RESO endpoint, but staff still see it and can show it again.
+    /// </summary>
+    public DateTimeOffset? PortalHiddenAt { get; private set; }
+    public string? PortalHiddenNote { get; private set; }
     public string Title { get; private set; } = "";
     public ListingPurpose Purpose { get; private set; }
     public string PropertyType { get; private set; } = "";
@@ -242,6 +250,19 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         Status = ListingStatus.Expired;
         HoldUntil = null;
         ClearFeature();
+        Touch(now);
+        return true;
+    }
+
+    /// <summary>Hides (or shows again) an imported listing on the portal. Returns false when nothing changed.</summary>
+    public bool SetPortalHidden(bool hidden, string? note, DateTimeOffset now)
+    {
+        if (Origin != ListingOrigin.Imported) throw new DomainException("Only an imported listing is hidden by the portal; edit a local one instead.");
+        var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (text is { Length: > HiddenNoteLength }) throw new DomainException($"The note is at most {HiddenNoteLength} characters.");
+        if (hidden == (PortalHiddenAt is not null) && (!hidden || text == PortalHiddenNote)) return false;
+        PortalHiddenAt = hidden ? now : null;
+        PortalHiddenNote = hidden ? text : null;
         Touch(now);
         return true;
     }

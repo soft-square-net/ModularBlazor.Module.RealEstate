@@ -493,6 +493,13 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("PortalHiddenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PortalHiddenNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<Guid?>("PostPublicId")
                         .HasColumnType("char(36)");
 
