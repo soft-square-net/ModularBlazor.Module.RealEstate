@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ImportAggregate;
@@ -21,6 +22,13 @@ public sealed class PortalLeadsOnDatabase : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static IAccessScopes AllowAll()
+    {
+        var access = Substitute.For<IAccessScopes>();
+        access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(true);
+        return access;
+    }
     private readonly RealEstateDatabase _database = new();
     private readonly TestClock _clock = new(Now);
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
@@ -173,7 +181,7 @@ public sealed class PortalLeadsOnDatabase : IDisposable
         // Staff try again: it is due at once, and this time the agency accepts.
         await using (var context = _database.For("acme"))
         {
-            var retry = await new RetryLeadForwardHandler(new EfRepository<Lead>(context), _clock).Handle(new RetryLeadForwardCommand(1, last.Version), Ct);
+            var retry = await new RetryLeadForwardHandler(new EfRepository<Lead>(context), _clock, AllowAll()).Handle(new RetryLeadForwardCommand(1, last.Version), Ct);
             retry.Value.ForwardStatus.ShouldBe(LeadForwardStatus.Pending);
         }
         _sink.Answer = () => LeadSendResult.Ok;
@@ -198,7 +206,7 @@ public sealed class PortalLeadsOnDatabase : IDisposable
 
         await using var context = _database.For("acme");
         // Only a lead that was not delivered can be tried again, at the version read.
-        var stale = await new RetryLeadForwardHandler(new EfRepository<Lead>(context), _clock).Handle(new RetryLeadForwardCommand(1, lead.Version + 5), Ct);
+        var stale = await new RetryLeadForwardHandler(new EfRepository<Lead>(context), _clock, AllowAll()).Handle(new RetryLeadForwardCommand(1, lead.Version + 5), Ct);
         stale.Status.ShouldBe(Ardalis.Result.ResultStatus.Conflict);
     }
 

@@ -846,6 +846,61 @@
         }
       }
     },
+    "/api/realestate/leads/mine": {
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "The caller's own enquiries, newest first: assigned to them, or assigned to nobody and about a listing of theirs; narrow by status or text. Needs no grant, only a signed-in user.",
+        "operationId": "RealEstate_ListMyLeads",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/LeadStatus"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/leads/{id}": {
       "get": {
         "tags": [

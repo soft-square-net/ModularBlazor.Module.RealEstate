@@ -313,16 +313,29 @@ see it. Leads are personal data, so the rules are strict and written down here.
 Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:ResoRequireSignIn`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
 `RealEstate:LeadPurgeIntervalHours`.
 
-- **Assignment** (phase A1; the plan is `docs/t9-lead-assignment-plan.md`, A2 is not built). A lead can be handed to a user of the tenant: `POST /leads/{id}/assign`
+- **Assignment** (phase A1; the plan is `docs/t9-lead-assignment-plan.md`). A lead can be handed to a user of the tenant: `POST /leads/{id}/assign`
   `{ version, userId }` (`userId` null takes it back) needs the new permission **`realestate.leads.assign`**; `POST /leads/{id}/take?version=` takes an unassigned lead for oneself and
   needs only `realestate.leads` (a lead somebody else has is not taken from them: that is an assignment). The assignee must be a member of the tenant (the platform's names
   directory is asked; if it does not answer the API says "try later"). The lead stores only the **user id**, who assigned and when (`assignedUserId`, `assignedBy`, `assignedAt`); the page
   shows the name, looked up. A lead that was passed on to a portal agency cannot be assigned. Each change is published as `realestate.lead-assigned.v1` with ids only
   (`leadId`, `listingId`, `assignedUserId`, `previousUserId`) so a notifier can send mail later. `GET /leads` and `/leads/export` take `assigned=me|none|{userId}`; the CSV has an
   `assigned_user_id` column. The Leads page shows an "Assigned to" column and filter (All / Mine / Unassigned), and on an open lead the platform's user field with "Assign",
-  "Take it" and "Take it back". **Who sees which lead has not changed**: everyone with `realestate.leads` still sees every lead of the tenant (phase A2 would change that).
+  "Take it" and "Take it back".
+- **Who sees which lead** (phase A2). The rule of the listings (T5b) now holds for leads. A lead keeps the Organization **unit path of its listing**, copied when it comes in, kept in step when the listing's
+  unit changes (`PUT /listings/{id}/unit` also moves its leads) and rebased when the unit moves (`org.unit-moved.v1`); a one-off job fills the path of leads that came in before A2, a few minutes after the
+  module starts. Then:
+  - a **tenant-wide** grant of `realestate.leads` sees every lead (as before);
+  - a grant on a **unit** sees the leads of that unit and the units below it, and its own leads;
+  - a lead is its **owner's** without any grant: the user it is assigned to, or, while it is assigned to nobody, the agent of its listing. An owner reads and follows up their lead (the page, `GET`/`PUT /leads/{id}`,
+    "Take it") but cannot erase, export in bulk, assign or send it on again by ownership alone; those need the permission for the lead's unit or the tenant;
+  - a lead the caller may not see is "not found" (404), one they may see but not change is refused (403);
+  - **`GET /leads/mine`** lists only the caller's own leads and needs no grant, only a signed-in user. The page `/realestate/my-leads` (menu "My leads", open to everyone signed in) shows them, without the
+    export, "delete expired", the assignee filter, erasing or assigning;
+  - `GET /leads` and `/leads/export` show what the caller may see; the retention purge (`POST /leads/purge`) is unchanged: it only removes leads past the retention the visitors were told about.
+  **Upgrading:** until a person holds `realestate.leads` on the tenant (or the unit) they now see only their own leads. Check who holds the grant before updating a host. A lead of a listing with no unit belongs
+  to the tenant: only a tenant-wide grant, its agent or its assignee sees it.
 
-Also not done: notifying the agent by email, and visibility of leads by unit or owner (A2).
+Also not done: notifying the agent by email.
 
 ## Lifecycle and promotion (phase T5a)
 

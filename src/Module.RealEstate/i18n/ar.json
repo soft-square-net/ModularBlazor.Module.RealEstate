@@ -271,6 +271,8 @@
   "The lead is assigned.": "أُسند الطلب.",
   "The lead is back with nobody.": "سُحب الإسناد، والطلب بلا مسؤول.",
   "The lead is yours.": "الطلب لك الآن.",
+  "My leads": "طلباتي",
+  "The enquiries that are yours: handed to you, or about your own listings when nobody has them. This is personal data.": "الطلبات التي هي لك: المسندة إليك، أو عن إعلاناتك حين لا مسؤول عنها. هذه بيانات شخصية.",
   "Show deleted": "إظهار المحذوفة",
   "Sign-in address (token endpoint), empty for an open feed": "عنوان تسجيل الدخول (نقطة الرمز)، فارغ للخلاصة المفتوحة",
   "Switch off": "إيقاف",

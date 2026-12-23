@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.Measures;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
@@ -79,6 +80,40 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
     public string? AssignedBy { get; private set; }
     public DateTimeOffset? AssignedAt { get; private set; }
 
+    /// <summary>
+    /// The Organization unit path of the listing the lead is about (<c>/{root}/.../{unit}</c>, 32-digit ids), copied when the lead came in and kept in step when the
+    /// listing's unit changes or the unit moves, so rights granted on a unit cover its leads. Null: the listing has no unit.
+    /// </summary>
+    public string? UnitPath { get; private set; }
+
+    /// <summary>The grant scopes of the unit and every ancestor (<c>unit:{id}</c>); none without a unit.</summary>
+    public IReadOnlyList<string> Scopes => UnitPathRules.Scopes(UnitPath);
+
+    /// <summary>
+    /// Whether the lead is <paramref name="userId"/>'s own: assigned to them, or assigned to nobody and about their own listing. Owners read and follow up their leads
+    /// without any grant.
+    /// </summary>
+    public bool IsOwnedBy(string userId) =>
+        !string.IsNullOrEmpty(userId) && (string.Equals(AssignedUserId, userId, StringComparison.Ordinal) || (AssignedUserId is null && string.Equals(AgentKey, userId, StringComparison.Ordinal)));
+
+    /// <summary>Follows the listing's unit (null: it has none). Not a change of the lead's content: the version stays. True when it changed.</summary>
+    public bool SetUnitPath(string? path)
+    {
+        var text = string.IsNullOrWhiteSpace(path) ? null : path.Trim();
+        if (text is { Length: > UnitPathRules.MaxLength }) throw new DomainException("The unit path is too long.");
+        if (string.Equals(text, UnitPath, StringComparison.Ordinal)) return false;
+        UnitPath = text;
+        return true;
+    }
+
+    /// <summary>A moved unit: the stored path moves with it. True when it changed.</summary>
+    public bool RebaseUnit(string oldPath, string newPath)
+    {
+        if (UnitPathRules.Rebase(UnitPath, oldPath, newPath) is not { } rebased) return false;
+        UnitPath = rebased;
+        return true;
+    }
+
     /// <summary>For a lead about an agency's listing on a portal: the agency's source name (<c>agency:slug</c>). Null for the portal's own listings.</summary>
     public string? SourceName { get; private set; }
     public LeadForwardStatus ForwardStatus { get; private set; }
@@ -105,7 +140,7 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
         _ => TimeSpan.FromHours(24)
     };
 
-    public static Lead Create(int listingId, string agentKey, LeadInput input, DateTimeOffset now, int retentionMonths, string? sourceName = null, string? note = null)
+    public static Lead Create(int listingId, string agentKey, LeadInput input, DateTimeOffset now, int retentionMonths, string? sourceName = null, string? note = null, string? unitPath = null)
     {
         var name = (input.Name ?? "").Trim();
         if (name.Length is 0 or > NameMaxLength) throw new DomainException($"Give a name of 1 to {NameMaxLength} characters.");
@@ -128,6 +163,7 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
         return new Lead
         {
             SourceName = string.IsNullOrWhiteSpace(sourceName) ? null : sourceName,
+            UnitPath = string.IsNullOrWhiteSpace(unitPath) ? null : unitPath.Trim(),
             ForwardStatus = string.IsNullOrWhiteSpace(sourceName) ? LeadForwardStatus.None : LeadForwardStatus.Pending,
             NextForwardAt = string.IsNullOrWhiteSpace(sourceName) ? null : now,
             Note = text,

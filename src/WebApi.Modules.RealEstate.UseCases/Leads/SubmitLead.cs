@@ -45,7 +45,7 @@ public sealed class SubmitLeadHandler(IRepository<Lead> leads, IReadRepository<L
             if (note.Length > Lead.NoteMaxLength) note = note[..Lead.NoteMaxLength];
         }
         var lead = Lead.Create(listing.Id, listing.ListAgentKey,
-            new LeadInput(command.Name ?? "", command.Phone, command.Email, command.Message, route.Consent, language), now, months, route.SourceName, note);
+            new LeadInput(command.Name ?? "", command.Phone, command.Email, command.Message, route.Consent, language), now, months, route.SourceName, note, listing.UnitPath);
         await leads.AddAsync(lead, ct); // saved: the id exists now
         events.Publish(RealEstateEvents.LeadReceived, new LeadReceived(lead.Id, listing.Id, listing.ListAgentKey), RealEstateEvents.LeadSubject(lead.Id));
         await leads.SaveChangesAsync(ct);

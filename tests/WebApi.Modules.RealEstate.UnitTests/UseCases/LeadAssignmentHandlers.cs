@@ -22,6 +22,7 @@ public sealed class LeadAssignmentHandlers
     public LeadAssignmentHandlers()
     {
         _access.UserId.Returns("boss-1");
+        _access.HasPermissionAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(true);
         _names.ResolveAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<IReadOnlyCollection<string>>().Where(id => id.StartsWith("user-")).Select(id => new UserDisplayName(id, "Name of " + id)).ToList());
     }

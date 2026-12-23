@@ -1,6 +1,7 @@
 using Ardalis.Specification;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 using soft.square.net.WebApi.Modules.RealEstate.UnitTests.Core;
@@ -156,7 +157,9 @@ public class ListingRights
     {
         var listing = Listing.Create("agent-1", ListingRules.Details(), _clock.Now);
         _listings.FirstOrDefaultAsync(Arg.Any<ISpecification<Listing>>(), Arg.Any<CancellationToken>()).Returns(listing);
-        var handler = new SetListingUnitHandler(_listings, _access, _events, _clock);
+        var leads = Substitute.For<IRepository<Lead>>();
+        leads.ListAsync(Arg.Any<ISpecification<Lead>>(), Arg.Any<CancellationToken>()).Returns(new List<Lead>());
+        var handler = new SetListingUnitHandler(_listings, leads, _access, _events, _clock);
 
         // Holds the right on the listing (it is theirs) but not on the unit.
         Holds("agent-1", $"unit:{UnitPathRules.Id(Guid.NewGuid())}");

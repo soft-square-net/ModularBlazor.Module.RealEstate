@@ -1,4 +1,34 @@
+using System.Linq.Expressions;
+
 namespace soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate.Specifications;
+
+/// <summary>
+/// What a caller may see of the inbox. <see cref="UnitIds"/> are the units they hold the leads permission on (a tenant-wide grant is no visibility at all: null is passed
+/// instead): the leads of those units and below, plus the caller's own (assigned to them, or assigned to nobody and about their own listing).
+/// </summary>
+public sealed record LeadVisibility(string Me, IReadOnlyList<string> UnitIds);
+
+internal static class LeadVisible
+{
+    public static Expression<Func<Lead, bool>> To(LeadVisibility v)
+    {
+        var me = v.Me;
+        var l = Expression.Parameter(typeof(Lead), "l");
+        var assigned = Expression.Property(l, nameof(Lead.AssignedUserId));
+        var nothing = Expression.Constant(null, typeof(string));
+        Expression body = Expression.OrElse(
+            Expression.Equal(assigned, Expression.Constant(me, typeof(string))),
+            Expression.AndAlso(Expression.Equal(assigned, nothing), Expression.Equal(Expression.Property(l, nameof(Lead.AgentKey)), Expression.Constant(me))));
+        var path = Expression.Property(l, nameof(Lead.UnitPath));
+        var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+        foreach (var id in v.UnitIds.Where(id => id.Length == 32).Distinct())
+        {
+            var holds = Expression.AndAlso(Expression.NotEqual(path, nothing), Expression.Call(path, contains, Expression.Constant("/" + id)));
+            body = Expression.OrElse(body, holds);
+        }
+        return Expression.Lambda<Func<Lead, bool>>(body, l);
+    }
+}
 
 /// <summary>One lead, tracked (for changing or deleting it).</summary>
 public sealed class LeadByIdSpec : SingleResultSpecification<Lead>
@@ -23,9 +53,10 @@ public sealed record LeadFilter(LeadStatus? Status = null, int? ListingId = null
 /// <summary>One page of leads, newest first (by id: SQLite cannot order by DateTimeOffset), untracked; <c>CountAsync</c> gives the total.</summary>
 public sealed class LeadsPageSpec : Specification<Lead>
 {
-    public LeadsPageSpec(LeadFilter filter, int page, int pageSize)
+    public LeadsPageSpec(LeadFilter filter, int page, int pageSize, LeadVisibility? visibility = null)
     {
         var q = Query;
+        if (visibility is not null) q.Where(LeadVisible.To(visibility));
         if (filter.Status is { } status) q.Where(l => l.Status == status);
         if (filter.ListingId is { } listing) q.Where(l => l.ListingId == listing);
         if (filter.Assigned == LeadFilter.None) q.Where(l => l.AssignedUserId == null);
@@ -42,14 +73,31 @@ public sealed class LeadsPageSpec : Specification<Lead>
 /// <summary>Every lead of the filter, newest first, for the export (no paging).</summary>
 public sealed class LeadsExportSpec : Specification<Lead>
 {
-    public LeadsExportSpec(LeadFilter filter, int max)
+    public LeadsExportSpec(LeadFilter filter, int max, LeadVisibility? visibility = null)
     {
+        if (visibility is not null) Query.Where(LeadVisible.To(visibility));
         if (filter.Status is { } status) Query.Where(l => l.Status == status);
         if (filter.ListingId is { } listing) Query.Where(l => l.ListingId == listing);
         if (filter.Assigned == LeadFilter.None) Query.Where(l => l.AssignedUserId == null);
         else if (!string.IsNullOrWhiteSpace(filter.Assigned)) Query.Where(l => l.AssignedUserId == filter.Assigned);
         Query.OrderByDescending(l => l.Id).Take(max).AsNoTracking();
     }
+}
+
+/// <summary>The leads of the listings in the unit at <paramref name="path"/> or below it, tracked (to rebase their paths when it moves).</summary>
+public sealed class LeadsInUnitTreeSpec : Specification<Lead>
+{
+    public LeadsInUnitTreeSpec(string path)
+    {
+        var below = path + "/";
+        Query.Where(l => l.UnitPath != null && (l.UnitPath == path || l.UnitPath.StartsWith(below)));
+    }
+}
+
+/// <summary>The leads about one listing, tracked (to follow the listing's unit).</summary>
+public sealed class LeadsOfListingSpec : Specification<Lead>
+{
+    public LeadsOfListingSpec(int listingId) => Query.Where(l => l.ListingId == listingId);
 }
 
 /// <summary>Leads past their retention time.</summary>
