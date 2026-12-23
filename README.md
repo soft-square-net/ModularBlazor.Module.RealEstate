@@ -299,6 +299,7 @@ see it. Leads are personal data, so the rules are strict and written down here.
   (CSV, UTF-8 with a byte order mark so Excel reads Arabic; cells that start with `= + - @` are neutralised against formula injection).
 - **Inbox page** `/realestate/leads` (menu "Leads"): list with filters, open a lead (consent, dates, status, private note), erase in two steps,
   copy the CSV to the clipboard, delete expired.
+- **Agent screens.** *My public profile* `/realestate/agent` (menu entry, needs `realestate.write`): an agent sees the consent text in the page's language, picks the agency to show (a unit they belong to; the list comes from Organization when it is installed, otherwise none is offered), ticks "I agree" and is listed; nothing is published before that. Once listed the page shows the name and agency that are public and the consent they gave, and "Stop being listed" (two clicks) removes them from the feed. *Open houses* appear on a saved listing in the Listings page: the dates, a remark, add and remove; the API's rules (ends after it starts, at most 12 hours, not in the past, at most a year ahead, 30 per listing) are shown as its message. Dates are typed in the browser's time zone.
 
 - **Public enquiry form** (off by default). A listing's page can show the form (name, phone, email, message, the unticked consent box with the
   server's consent text, the privacy link, a hidden honeypot). It needs **two settings, together**: `RealEstate:LeadForm=true` here, and
@@ -437,7 +438,7 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   The allowance (`RealEstate:ResoRequestsPerMinute`) is then counted per partner, not per address. Revoking the grant ends access at once (rights are cached
   briefly). The right opens only what the public pages already show; it is not a way to read leads or owner data.
 - **Not done (later parts of T6b):** `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large tenants
-  has not been timed. Screens for agents (agreeing to be listed, open houses) are not built (the API is). The feed's `Member`, `Office` and `OpenHouse` queries
+  has not been timed. The agent screens (below) have only been run in component tests, not in a browser. The feed's `Member`, `Office` and `OpenHouse` queries
   have only been run against substituted repositories, not a real database. Partner sign-in: the host's code was read (JWT bearer is the default scheme and
   `UseAuthentication` runs before tenancy and authorization, so a bearer token fills in the caller on routes marked anonymous), and tests with real signed
   tokens through the same set-up (default JWT scheme, fallback policy that needs a signed-in caller) pass; only the rights check is a stand-in. It has not been

@@ -79,6 +79,18 @@ public sealed class FakeApi : HttpMessageHandler
           "createdAt": "2026-12-20T09:00:00Z", "updatedAt": "2026-12-20T09:00:00Z", "expiresAt": "2028-12-20T09:00:00Z", "version": 0 }
         """;
 
+    /// <summary>When true the fake says the signed-in user has agreed to be listed as an agent.</summary>
+    public bool AgentListed { get; set; }
+
+    private const string AgentJson = """
+        { "memberKey": "3f2b6a54-5c1e-4a55-9d0f-0a1b2c3d4e5f", "displayName": "منى أحمد", "officeUnitId": "11111111-1111-1111-1111-111111111111", "officeName": "فرع القاهرة",
+          "consentText": "أوافق على ظهور اسمي ووكالتي كوكيل", "consentAt": "2026-12-20T09:00:00Z", "version": 0 }
+        """;
+
+    private const string OpenHouseJson = """
+        [ { "id": 7, "listingId": 2, "openHouseKey": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "startsAt": "2027-01-15T10:00:00Z", "endsAt": "2027-01-15T13:00:00Z", "remarks": "Bring ID" } ]
+        """;
+
     /// <summary>When true the fake answers Organization's local unit list (a branch with a team below it, and a unit outside the tenant).</summary>
     public bool OrganizationInstalled { get; set; }
 
@@ -109,6 +121,14 @@ public sealed class FakeApi : HttpMessageHandler
                 ? Json(Detail.Replace("\"version\": 2", "\"version\": 3").Replace("\"priceHistory\"", "\"isFeatured\": true, \"isSponsored\": true, \"featuredUntil\": \"2027-01-20T09:00:00Z\", \"priceHistory\""))
             : path == "/api/realestate/listings/2/unit" && request.Method == HttpMethod.Put
                 ? Json(Detail.Replace("\"version\": 2", "\"version\": 3").Replace("\"priceHistory\"", "\"unitId\": \"22222222-2222-2222-2222-222222222222\", \"unitPath\": \"/11111111111111111111111111111111/22222222222222222222222222222222\", \"priceHistory\""))
+            : path == "/api/realestate/agent-profile" && request.Method == HttpMethod.Get
+                ? (AgentListed ? Json(AgentJson) : new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{ \"detail\": \"You have not agreed to be listed.\" }", Encoding.UTF8, "application/json") })
+            : path.StartsWith("/api/realestate/agent-profile/consent", StringComparison.Ordinal) ? Json("{ \"language\": \"" + (path.EndsWith("=ar", StringComparison.Ordinal) ? "ar" : "en") + "\", \"text\": \"" + (path.EndsWith("=ar", StringComparison.Ordinal) ? "أوافق على ظهور اسمي ووكالتي كوكيل" : "I agree to show my name and agency as an agent") + "\" }")
+            : path == "/api/realestate/agent-profile" && request.Method == HttpMethod.Put ? Json(AgentJson)
+            : path == "/api/realestate/agent-profile" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
+            : path == "/api/realestate/listings/2/open-houses" && request.Method == HttpMethod.Get ? Json(OpenHouseJson)
+            : path == "/api/realestate/listings/2/open-houses" && request.Method == HttpMethod.Post ? Json(OpenHouseJson.Trim('[', ']'))
+            : path == "/api/realestate/listings/2/open-houses/7" && request.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : path == "/api/organization/local/units" && OrganizationInstalled ? Json(Units)
             : path == "/api/realestate/locations" ? Json(Places)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
