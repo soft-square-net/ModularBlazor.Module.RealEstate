@@ -4,6 +4,8 @@ using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate.Specification
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 using Ardalis.Specification;
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.UnitTests.UseCases;
 
@@ -36,7 +38,7 @@ public sealed class LeadAssignmentHandlers
         return lead;
     }
 
-    private AssignLeadHandler Assign => new(_leads, _access, _names, _events, _clock);
+    private AssignLeadHandler Assign => new(_leads, _access, _names, _events, _clock, new LeadMail(Substitute.For<IReadRepository<Listing>>(), Options.Create(new RealEstateOptions { Notify = new NotifyOptions { Leads = LeadMailMode.Off } }), _events));
     private TakeLeadHandler Take => new(_leads, _access, _events, _clock);
 
     [Fact]

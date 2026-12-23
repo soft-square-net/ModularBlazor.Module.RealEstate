@@ -27,7 +27,7 @@ public static class LeadAssignment
 /// </summary>
 public sealed record AssignLeadCommand(int Id, int Version, string? UserId) : ICommand<Result<LeadDto>>;
 
-public sealed class AssignLeadHandler(IRepository<Lead> leads, IAccessScopes access, IUserNames names, IIntegrationEvents events, TimeProvider clock)
+public sealed class AssignLeadHandler(IRepository<Lead> leads, IAccessScopes access, IUserNames names, IIntegrationEvents events, TimeProvider clock, LeadMail mail)
     : ICommandHandler<AssignLeadCommand, Result<LeadDto>>
 {
     public async ValueTask<Result<LeadDto>> Handle(AssignLeadCommand command, CancellationToken ct)
@@ -48,10 +48,10 @@ public sealed class AssignLeadHandler(IRepository<Lead> leads, IAccessScopes acc
             }
             catch (UserNamesUnavailableException) { return Result<LeadDto>.Unavailable("The people directory did not answer; try again later."); }
         }
-        return await ApplyAsync(lead, user, me, leads, events, clock, ct);
+        return await ApplyAsync(lead, user, me, leads, events, clock, ct, mail);
     }
 
-    internal static async ValueTask<Result<LeadDto>> ApplyAsync(Lead lead, string? user, string by, IRepository<Lead> leads, IIntegrationEvents events, TimeProvider clock, CancellationToken ct)
+    internal static async ValueTask<Result<LeadDto>> ApplyAsync(Lead lead, string? user, string by, IRepository<Lead> leads, IIntegrationEvents events, TimeProvider clock, CancellationToken ct, LeadMail? mail = null)
     {
         var previous = lead.AssignedUserId;
         try
@@ -59,6 +59,7 @@ public sealed class AssignLeadHandler(IRepository<Lead> leads, IAccessScopes acc
             if (lead.Assign(user, by, clock.GetUtcNow()))
             {
                 events.Publish(RealEstateEvents.LeadAssigned, new LeadAssigned(lead.Id, lead.ListingId, lead.AssignedUserId, previous), RealEstateEvents.LeadSubject(lead.Id));
+                if (mail is not null) await mail.LeadAssignedAsync(lead, by, ct); // published before the save, so it commits (or not) with the lead
                 await leads.UpdateAsync(lead, ct); // one save: the lead and the event
             }
         }

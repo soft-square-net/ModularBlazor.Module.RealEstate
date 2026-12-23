@@ -3,6 +3,9 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases;
 /// <summary>Module settings (section <c>RealEstate</c>; defaults in the manifest, changed on the Host Modules page).</summary>
 public sealed class RealEstateOptions
 {
+    /// <summary>Email notices to agents (<c>RealEstate:Notify</c>).</summary>
+    public NotifyOptions Notify { get; set; } = new();
+
     /// <summary>The largest page a list or search returns.</summary>
     public int MaxPageSize { get; set; } = 100;
 
@@ -42,3 +45,15 @@ public sealed class RealEstateOptions
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }
+
+/// <summary>What the module emails to agents, through the platform's mail module (members choose in their own mail preferences). Messages never hold a visitor's data.</summary>
+public sealed class NotifyOptions
+{
+    /// <summary>Which leads' events send mail: <c>Off</c>, <c>Assigned</c> (a lead is handed to a user; the default) or <c>AssignedAndNew</c>.</summary>
+    public LeadMailMode Leads { get; set; } = LeadMailMode.Assigned;
+
+    /// <summary>The address of the client app (for example <c>https://crm.example.com</c>): with it a message has a button to "My leads". Empty or not an absolute http(s) address: no button.</summary>
+    public string? AppBaseUrl { get; set; }
+}
+
+public enum LeadMailMode { Off, Assigned, AssignedAndNew }

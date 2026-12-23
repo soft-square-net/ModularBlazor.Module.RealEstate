@@ -138,7 +138,7 @@ public sealed class LeadVisibilityRules
         (await new FollowLeadHandler(leads, new TestClock(), _access).Handle(new FollowLeadCommand(1, 0, LeadStatus.Contacted, null), Ct)).Status.ShouldBe(ResultStatus.NotFound);
         (await new DeleteLeadHandler(leads, _access).Handle(new DeleteLeadCommand(1, 0), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
         (await new RetryLeadForwardHandler(leads, new TestClock(), _access).Handle(new RetryLeadForwardCommand(1, 0), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
-        var assign = new AssignLeadHandler(leads, _access, Substitute.For<IUserNames>(), Substitute.For<IIntegrationEvents>(), new TestClock());
+        var assign = new AssignLeadHandler(leads, _access, Substitute.For<IUserNames>(), Substitute.For<IIntegrationEvents>(), new TestClock(), new LeadMail(Substitute.For<IReadRepository<Listing>>(), Options.Create(new RealEstateOptions()), Substitute.For<IIntegrationEvents>()));
         (await assign.Handle(new AssignLeadCommand(1, 0, null), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
 
         Holds("clerk", $"unit:{UnitPathRules.Id(Branch)}");

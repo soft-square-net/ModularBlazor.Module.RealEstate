@@ -311,7 +311,7 @@ see it. Leads are personal data, so the rules are strict and written down here.
   page is never cached and never indexed.
 
 Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:ResoRequireSignIn`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
-`RealEstate:LeadPurgeIntervalHours`.
+`RealEstate:LeadPurgeIntervalHours`, `RealEstate:Notify:Leads`, `RealEstate:Notify:AppBaseUrl`.
 
 - **Assignment** (phase A1; the plan is `docs/t9-lead-assignment-plan.md`). A lead can be handed to a user of the tenant: `POST /leads/{id}/assign`
   `{ version, userId }` (`userId` null takes it back) needs the new permission **`realestate.leads.assign`**; `POST /leads/{id}/take?version=` takes an unassigned lead for oneself and
@@ -335,7 +335,14 @@ Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEsta
   **Upgrading:** until a person holds `realestate.leads` on the tenant (or the unit) they now see only their own leads. Check who holds the grant before updating a host. A lead of a listing with no unit belongs
   to the tenant: only a tenant-wide grant, its agent or its assignee sees it.
 
-Also not done: notifying the agent by email.
+- **Email to the assignee** (phase N1; the plan is `docs/t9-agent-mail-plan.md`). When a lead is assigned to a user, that user is emailed through the platform's mail module (kind
+  `realestate.lead-assigned`, Arabic and English; members can turn it off in their mail preferences, the mail module looks up the address and skips non-members). It is asked for in the same save as the
+  assignment, so nothing is sent for a change that rolled back, and a failure in the mail never refuses an assignment. **The text holds no visitor data**: only that an enquiry about the listing (title and
+  number) was handed to them. Nothing is sent when mail is off, when a lead is unassigned, when you assign it to yourself or take it (`Take it`), or when the host has no mail module or server.
+  Settings: `RealEstate:Notify:Leads` = `Off` | `Assigned` (default) | `AssignedAndNew`, and `RealEstate:Notify:AppBaseUrl` (for example `https://crm.example.com`: adds a button to "My leads"; empty or not an
+  absolute http(s) address means no button). `AssignedAndNew` is accepted but the mail for a **new** lead is phase N2 and is not built: it behaves like `Assigned`.
+
+Also not done: mail for a new lead (N2), and mail to the visitor.
 
 ## Lifecycle and promotion (phase T5a)
 
