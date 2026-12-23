@@ -5,7 +5,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Web.Reso;
 
 /// <summary>
 /// A read-only RESO Web API (an OData v4 subset), under <c>/reso</c>: the service document, <c>$metadata</c>, <c>Property</c> (with
-/// <c>$filter $orderby $select $top $skip $count $expand=Media</c>) and <c>Property('key')</c>. Only listings that are on the market, and
+/// <c>$filter $orderby $select $top $skip $count $expand=Media</c>) and <c>Property('key')</c>, and <c>Lookup</c> (the fixed enumerations). Only listings that are on the market, and
 /// only the Data Dictionary fields in <see cref="ResoModel.Property"/>: the same facts the public pages show. It is not RESO-certified
 /// (see the README for the subset). Anonymous for now; partner sign-in (OAuth 2 client credentials) comes in a later part.
 /// </summary>
@@ -21,7 +21,9 @@ public static class ResoEndpoints
                 var service = new JsonObject
                 {
                     ["@odata.context"] = BaseUrl(http) + "/$metadata",
-                    ["value"] = new JsonArray(new JsonObject { ["name"] = "Property", ["kind"] = "EntitySet", ["url"] = "Property" })
+                    ["value"] = new JsonArray(
+                        new JsonObject { ["name"] = "Property", ["kind"] = "EntitySet", ["url"] = "Property" },
+                        new JsonObject { ["name"] = "Lookup", ["kind"] = "EntitySet", ["url"] = "Lookup" })
                 };
                 return TypedResults.Content(service.ToJsonString(), Json);
             })
@@ -49,6 +51,25 @@ public static class ResoEndpoints
                 var body = new JsonObject { ["@odata.context"] = BaseUrl(http) + "/$metadata#Property" };
                 if (page.Count is { } count) body["@odata.count"] = count;
                 if (page.NextSkip is { } skip) body["@odata.nextLink"] = NextLink(http, skip);
+                body["value"] = new JsonArray([.. page.Items]);
+                return TypedResults.Content(body.ToJsonString(), Json);
+            })
+            .AllowAnonymous().ExcludeFromDescription();
+
+        reso.MapGet("/Lookup", (HttpContext http) =>
+            {
+                Prepare(http);
+                var q = http.Request.Query;
+                int? Number(string name) => int.TryParse(q[name], out var n) ? n : null;
+                if (q.ContainsKey("$top") && Number("$top") is null) return Error(400, "$top must be a whole number.");
+                if (q.ContainsKey("$skip") && Number("$skip") is null) return Error(400, "$skip must be a whole number.");
+                var unsupported = q.Keys.FirstOrDefault(k => k.StartsWith('$') && k is not ("$filter" or "$top" or "$skip" or "$count"));
+                if (unsupported is not null) return Error(400, $"Lookup does not support {unsupported}.");
+                var (page, error) = ResoLookups.Query(q["$filter"], Number("$top"), Number("$skip"), string.Equals(q["$count"], "true", StringComparison.OrdinalIgnoreCase));
+                if (page is null) return Error(400, error!);
+                var body = new JsonObject { ["@odata.context"] = BaseUrl(http) + "/$metadata#Lookup" };
+                if (page.Count is { } count) body["@odata.count"] = count;
+                if (page.NextSkip is { } skip) body["@odata.nextLink"] = NextLinkFor(http, "Lookup", skip);
                 body["value"] = new JsonArray([.. page.Items]);
                 return TypedResults.Content(body.ToJsonString(), Json);
             })
@@ -82,10 +103,12 @@ public static class ResoEndpoints
         return $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}{root}";
     }
 
-    private static string NextLink(HttpContext http, int skip)
+    private static string NextLink(HttpContext http, int skip) => NextLinkFor(http, "Property", skip);
+
+    private static string NextLinkFor(HttpContext http, string set, int skip)
     {
         var parts = http.Request.Query.Where(p => p.Key != "$skip").Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value.ToString())}").Append($"$skip={skip}");
-        return $"{BaseUrl(http)}/Property?{string.Join('&', parts)}";
+        return $"{BaseUrl(http)}/{set}?{string.Join('&', parts)}";
     }
 
     private static Microsoft.AspNetCore.Http.IResult Error(int status, string message) =>
