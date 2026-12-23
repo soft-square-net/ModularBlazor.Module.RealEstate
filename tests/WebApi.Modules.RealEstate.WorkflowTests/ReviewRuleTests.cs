@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Workflows;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
@@ -164,5 +165,27 @@ public sealed class ReviewRuleTests : IAsyncLifetime
         workflows.Events!.Select(e => e.Key).ShouldBe(["submitted", "resubmitted", "withdrawn"]);
         workflows.Actions!.Select(a => a.Key).ShouldBe(["publish", "schedule", "return", "reject"]);
         workflows.Actions!.ShouldAllBe(a => a.DecisionPermission == RealEstatePermissions.Review && a.DecisionRequired);
+    }
+
+    [Fact]
+    public async Task AnEditWhileARunWaitsStartsANewReviewOnceAndTheNewRunReplacesTheOldOne()
+    {
+        var (listing, oldRun) = await _host.StartedAsync();
+        await _host.ChangeAsync(listing, l => l.Edit(new(l.Title + "!", l.Purpose, l.PropertyType, l.PropertySubType, l.ListPrice, l.Currency, Country: l.Country, City: l.City), ReviewHost.Agent, DateTimeOffset.UtcNow), ReviewWorkflow.Resubmitted);
+        var notice = await _host.NoticeAsync(listing.Id, ReviewWorkflow.Resubmitted);
+
+        (await _host.ConfirmAsync(notice, oldRun)).IsSuccessStatusCode.ShouldBeTrue();
+        (await _host.ConfirmAsync(notice, oldRun)).IsSuccessStatusCode.ShouldBeTrue(); // asked again: nothing more is started
+        var started = await _host.InDatabaseAsync(db => db.ReviewOccurrences.Where(o => o.ListingId == listing.Id && o.Event == ReviewWorkflow.Submitted).CountAsync());
+        started.ShouldBe(2); // the first submission and the restart
+        (await _host.ReadAsync(listing.Id)).ReviewRunId.ShouldBe(oldRun);
+
+        var restart = await _host.NoticeAsync(listing.Id, ReviewWorkflow.Submitted);
+        var newRun = ReviewHost.NewRunId();
+        (await _host.ConfirmAsync(restart, newRun)).IsSuccessStatusCode.ShouldBeTrue();
+        var after = await _host.ReadAsync(listing.Id);
+        after.ReviewRunId.ShouldBe(newRun);
+        (await _host.CommandAsync(ReviewHost.Decision(after, oldRun), ReviewWorkflow.Publish)).IsSuccessStatusCode.ShouldBeFalse();
+        (await _host.CommandAsync(ReviewHost.Decision(after, newRun), ReviewWorkflow.Publish)).IsSuccessStatusCode.ShouldBeTrue();
     }
 }

@@ -47,7 +47,7 @@ public sealed class ListingWorkflowRecords(RealEstateDbContext db) : IWorkflowCo
 /// calls, the command id, the record's run and area, the person who decided); what is left here is the module's own data. Written
 /// against the guards' contract tests; not run against the engine yet (R2).
 /// </summary>
-public sealed class ReviewWorkflowService(RealEstateDbContext db, ListingWorkflowRecords records, IIntegrationEvents events, TimeProvider clock)
+public sealed class ReviewWorkflowService(RealEstateDbContext db, ListingWorkflowRecords records, IIntegrationEvents events, IReviewAnnouncer announcer, TimeProvider clock)
 {
     /// <summary>The four decisions: approve (publish or schedule), return, reject.</summary>
     public async Task<Microsoft.AspNetCore.Http.IResult> DecideAsync(ModuleManifest manifest, string action, string id, WorkflowCommandEnvelope? command, WorkflowCommandGuard guard, CancellationToken ct)
@@ -138,6 +138,22 @@ public sealed class ReviewWorkflowService(RealEstateDbContext db, ListingWorkflo
                 occurrence = await db.ReviewOccurrences.AsNoTracking().SingleAsync(o => o.Id == accepted.Request.Occurrence, ct);
                 if (occurrence.RunId is null) return Results.Problem("The listing changed meanwhile.", statusCode: StatusCodes.Status409Conflict);
                 listing = await db.Listings.AsNoTracking().SingleAsync(l => l.Id == listingId, ct);
+            }
+        }
+
+        // An edit while the run waited: the workflow ends this run (its question was about content that has changed). The module then
+        // starts the review again, in the same save, so the reviewer is asked about what is there now. Once only: the occurrence keeps
+        // the run. The old run stays stored until the new one's start is confirmed (which replaces it), so a repeated confirmation of
+        // this signal still finds its run.
+        if (happening == ReviewWorkflow.Resubmitted && occurrence.RunId is null)
+        {
+            occurrence.RunId = accepted.Request.RunId;
+            if (listing.ReviewLive) announcer.Announce(listing, ReviewWorkflow.Submitted);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException)
+            {
+                db.ChangeTracker.Clear();
+                return Results.Problem("The listing changed meanwhile.", statusCode: StatusCodes.Status409Conflict);
             }
         }
 

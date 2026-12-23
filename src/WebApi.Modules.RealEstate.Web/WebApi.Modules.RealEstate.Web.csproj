@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The default workflows the module offers the platform (see ReviewWorkflow.DefaultFile). -->
+    <None Include="Workflows\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.RealEstate.UseCases\WebApi.Modules.RealEstate.UseCases.csproj" />
     <ProjectReference Include="..\WebApi.Modules.RealEstate.Infrastructure\WebApi.Modules.RealEstate.Infrastructure.csproj" />
   </ItemGroup>

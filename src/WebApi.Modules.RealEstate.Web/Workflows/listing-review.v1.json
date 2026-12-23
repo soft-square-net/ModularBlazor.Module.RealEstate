@@ -1,0 +1,566 @@
+{
+  "definitionId": "realestate-listing-review",
+  "version": 1,
+  "name": "Listing review",
+  "root": {
+    "type": "Elsa.Flowchart",
+    "version": 1,
+    "id": "flow",
+    "nodeId": "flow",
+    "name": "flow",
+    "metadata": {},
+    "customProperties": {},
+    "activities": [
+      {
+        "type": "Elsa.Start",
+        "version": 1,
+        "id": "start",
+        "nodeId": "flow:start",
+        "name": "start",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 0,
+              "y": 160
+            }
+          },
+          "displayText": "Start"
+        }
+      },
+      {
+        "type": "Platform.AskUser",
+        "version": 1,
+        "id": "ask",
+        "nodeId": "flow:ask",
+        "name": "ask",
+        "approversOf": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "publish"
+          }
+        },
+        "title": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Review this listing: approve it?"
+          }
+        },
+        "titleAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "مراجعة إعلان: هل يُعتمد؟"
+          }
+        },
+        "message": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Open the listing to check its details, price and photos, then answer."
+          }
+        },
+        "messageAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "افتح الإعلان لمراجعة تفاصيله وسعره وصوره، ثم أجب."
+          }
+        },
+        "choices": {
+          "typeName": "String[]",
+          "expression": {
+            "type": "Object",
+            "value": "[\"publish\", \"schedule\", \"not-yet\"]"
+          }
+        },
+        "choiceLabels": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"publish\": {\"en\": \"Approve and publish\", \"ar\": \"اعتماد ونشر\"}, \"schedule\": {\"en\": \"Approve as Coming Soon\", \"ar\": \"اعتماد كقريبًا\"}, \"not-yet\": {\"en\": \"Not approved\", \"ar\": \"غير معتمد\"}}"
+          }
+        },
+        "fieldsSchema": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"type\": \"object\", \"properties\": {\"note\": {\"type\": \"string\", \"maxLength\": 500, \"x-titles\": {\"en\": \"Note for the agent (optional)\", \"ar\": \"ملاحظة للوكيل (اختيارية)\"}}}}"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 240,
+              "y": 40
+            }
+          },
+          "displayText": "Ask the unit's reviewers"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.realestate.publish",
+        "version": 1,
+        "id": "publish",
+        "nodeId": "flow:publish",
+        "name": "publish",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "ask"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "publish"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": -60
+            }
+          },
+          "displayText": "Approve and publish"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.realestate.schedule",
+        "version": 1,
+        "id": "schedule",
+        "nodeId": "flow:schedule",
+        "name": "schedule",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "ask"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "schedule"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": 40
+            }
+          },
+          "displayText": "Approve as Coming Soon"
+        }
+      },
+      {
+        "type": "Platform.AskUser",
+        "version": 1,
+        "id": "why",
+        "nodeId": "flow:why",
+        "name": "why",
+        "approversOf": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "publish"
+          }
+        },
+        "title": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Return the listing or reject it?"
+          }
+        },
+        "titleAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "إعادة الإعلان أم رفضه؟"
+          }
+        },
+        "message": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "Give the reason; the agent sees it."
+          }
+        },
+        "messageAr": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "اذكر السبب؛ سيراه الوكيل."
+          }
+        },
+        "choices": {
+          "typeName": "String[]",
+          "expression": {
+            "type": "Object",
+            "value": "[\"return\", \"reject\"]"
+          }
+        },
+        "choiceLabels": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"return\": {\"en\": \"Return to the agent\", \"ar\": \"إعادة إلى الوكيل\"}, \"reject\": {\"en\": \"Reject\", \"ar\": \"رفض\", \"destructive\": true}}"
+          }
+        },
+        "fieldsSchema": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"type\": \"object\", \"required\": [\"reason\"], \"properties\": {\"reason\": {\"type\": \"string\", \"maxLength\": 500, \"minLength\": 1, \"x-titles\": {\"en\": \"Reason\", \"ar\": \"السبب\"}}}}"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": 160
+            }
+          },
+          "displayText": "Ask why not"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.realestate.return",
+        "version": 1,
+        "id": "return",
+        "nodeId": "flow:return",
+        "name": "return",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "why"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "return"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 840,
+              "y": 120
+            }
+          },
+          "displayText": "Return to the agent"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Actions.realestate.reject",
+        "version": 1,
+        "id": "reject",
+        "nodeId": "flow:reject",
+        "name": "reject",
+        "decisionStep": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "why"
+          }
+        },
+        "decisionChoice": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "reject"
+          }
+        },
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 840,
+              "y": 220
+            }
+          },
+          "displayText": "Reject the listing"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Signals.realestate.withdrawn",
+        "version": 1,
+        "id": "withdrawn",
+        "nodeId": "flow:withdrawn",
+        "name": "withdrawn",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 240,
+              "y": 320
+            }
+          },
+          "displayText": "Withdrawn by the agent"
+        }
+      },
+      {
+        "type": "SoftSquare.Providers.Signals.realestate.resubmitted",
+        "version": 1,
+        "id": "resubmitted",
+        "nodeId": "flow:resubmitted",
+        "name": "resubmitted",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 240,
+              "y": -120
+            }
+          },
+          "displayText": "Edited while waiting"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "published-end",
+        "nodeId": "flow:published-end",
+        "name": "published-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 1140,
+              "y": -60
+            }
+          },
+          "displayText": "Finish: published"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "scheduled-end",
+        "nodeId": "flow:scheduled-end",
+        "name": "scheduled-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 1140,
+              "y": 40
+            }
+          },
+          "displayText": "Finish: scheduled"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "returned-end",
+        "nodeId": "flow:returned-end",
+        "name": "returned-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 1140,
+              "y": 120
+            }
+          },
+          "displayText": "Finish: returned"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "rejected-end",
+        "nodeId": "flow:rejected-end",
+        "name": "rejected-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 1140,
+              "y": 220
+            }
+          },
+          "displayText": "Finish: rejected"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "withdrawn-end",
+        "nodeId": "flow:withdrawn-end",
+        "name": "withdrawn-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": 320
+            }
+          },
+          "displayText": "Finish: withdrawn"
+        }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "restarted-end",
+        "nodeId": "flow:restarted-end",
+        "name": "restarted-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": -120
+            }
+          },
+          "displayText": "Finish: edited, the module starts a new review"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "source": {
+          "activity": "start",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "ask",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "start",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "withdrawn",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "start",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "resubmitted",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "ask",
+          "port": "publish"
+        },
+        "target": {
+          "activity": "publish",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "ask",
+          "port": "schedule"
+        },
+        "target": {
+          "activity": "schedule",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "ask",
+          "port": "not-yet"
+        },
+        "target": {
+          "activity": "why",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "why",
+          "port": "return"
+        },
+        "target": {
+          "activity": "return",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "why",
+          "port": "reject"
+        },
+        "target": {
+          "activity": "reject",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "publish",
+          "port": "published"
+        },
+        "target": {
+          "activity": "published-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "schedule",
+          "port": "scheduled"
+        },
+        "target": {
+          "activity": "scheduled-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "return",
+          "port": "returned"
+        },
+        "target": {
+          "activity": "returned-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "reject",
+          "port": "rejected"
+        },
+        "target": {
+          "activity": "rejected-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "withdrawn",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "withdrawn-end",
+          "port": "In"
+        }
+      },
+      {
+        "source": {
+          "activity": "resubmitted",
+          "port": "Done"
+        },
+        "target": {
+          "activity": "restarted-end",
+          "port": "In"
+        }
+      }
+    ]
+  }
+}

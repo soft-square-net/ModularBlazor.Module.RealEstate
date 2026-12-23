@@ -25,8 +25,8 @@ public static class ReviewWorkflow
     public const string Return = "return";
     public const string Reject = "reject";
 
-    /// <summary>The workflow a new submission starts: the id in <c>Workflows/listing-review.v1.json</c>.</summary>
-    public const string Definition = "listing-review";
+    /// <summary>The workflow a new submission starts: the id in <c>Workflows/listing-review.v1.json</c> (a module's default workflow ids start with its id).</summary>
+    public const string Definition = "realestate-listing-review";
 
     public static readonly string[] Happenings = [Submitted, Resubmitted, Withdrawn];
     public static readonly string[] Decisions = [Publish, Schedule, Return, Reject];
@@ -59,6 +59,9 @@ public static class ReviewWorkflow
 
     public static string Path(string segment) => $"workflow/listings/{{id}}/{segment}";
 
+    /// <summary>The default workflow the module ships (never edit a released version: add v2).</summary>
+    public const string DefaultFile = "Workflows/listing-review.v1.json";
+
     public static ModuleWorkflows Declaration { get; } = Build();
 
     private static ModuleWorkflows Build()
@@ -87,7 +90,7 @@ public static class ReviewWorkflow
                 new WorkflowEventDefinition(Withdrawn, 1, RecordType, WorkflowEventKinds.Signal, Path(Withdrawn), Titles("Listing withdrawn from review", "سُحب إعلان من المراجعة"))
                     { PayloadSchema = versionPayload }
             ],
-            DefaultWorkflows = []
+            DefaultWorkflows = [DefaultFile]
         };
     }
 
