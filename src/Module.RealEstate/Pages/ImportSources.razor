@@ -1,0 +1,91 @@
+@page "/realestate/import"
+@inherits RealEstatePageBase
+
+@*
+  The RESO import sources of the tenant and how they are doing (GET /api/realestate/import/sources, needs realestate.import): one card per
+  source with the last run's counts, why records were skipped, the last error, the back-off after failures and how many listings the source owns.
+  Read only: sources are set in the host's configuration, never from a page, and no secret is ever sent here.
+*@
+
+<PageHeader Title="@L["Import sources"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Feeds this agency reads listings from (RESO Web API). Imported listings belong to their source and cannot be edited here. Needs realestate.import."]
+    </p>
+    <div class="mn-actions">
+      <button type="button" id="mn-import-refresh" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_report is { Sources.Count: 0 })
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["No import source is set for this agency. Sources are set in the host's configuration (RealEstate:Import:Sources)."]</p>
+  }
+  else if (_report is not null)
+  {
+    @foreach (var s in _report.Sources)
+    {
+      <section class="mud-paper mud-elevation-2 mn-card" data-source="@s.Name">
+        <h2 class="mud-typography mud-typography-h6">@s.Name <span class="mn-muted" dir="ltr">@s.Host</span></h2>
+        <p class="mud-typography mud-typography-body2">@StateText(s)</p>
+        @if (s.SettingsProblem is not null)
+        {
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Settings: {0}", s.SettingsProblem]</p>
+        }
+        @if (s.LastError is not null)
+        {
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Last error: {0}", s.LastError]</p>
+        }
+        <dl class="mn-facts">
+          <dt>@L["Every"]</dt><dd>@L["{0} hours", s.IntervalHours]</dd>
+          <dt>@L["Last run"]</dt><dd dir="ltr">@Stamp(s.LastRunAt)</dd>
+          <dt>@L["Last run: created"]</dt><dd>@s.Created</dd>
+          <dt>@L["Last run: updated"]</dt><dd>@s.Updated</dd>
+          <dt>@L["Last run: skipped"]</dt><dd>@s.Skipped</dd>
+          <dt>@L["Last run: taken down"]</dt><dd>@s.Expired</dd>
+          <dt>@L["Source changes read up to"]</dt><dd dir="ltr">@Stamp(s.Watermark)</dd>
+          <dt>@L["Last full pass"]</dt><dd dir="ltr">@Stamp(s.LastFullPassAt)</dd>
+          <dt>@L["Listings from this source"]</dt><dd>@s.Listings (@L["{0} taken down", s.TakenDown])</dd>
+        </dl>
+        @if (s.SkipReasons.Count > 0)
+        {
+          <h3 class="mud-typography mud-typography-subtitle1">@L["Why records were skipped"]</h3>
+          <ul class="mud-typography mud-typography-body2">
+            @foreach (var reason in s.SkipReasons)
+            {
+              <li dir="auto">@reason</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private ImportReport? _report;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _report = await Api.GetImportSourcesAsync());
+
+  private static string Stamp(DateTimeOffset? at) => at is { } t ? t.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : "–";
+
+  private string StateText(ImportSourceDto s) =>
+      !s.Enabled ? L["Off (Enabled is false in the host's configuration)"]
+    : s.Running ? L["Running now"]
+    : s.BackoffUntil is { } until ? L["Waiting after {0} failed runs, until {1}", s.Failures, Stamp(until)]
+    : s.LastRunAt is null ? L["On, no run yet"]
+    : L["On"];
+}

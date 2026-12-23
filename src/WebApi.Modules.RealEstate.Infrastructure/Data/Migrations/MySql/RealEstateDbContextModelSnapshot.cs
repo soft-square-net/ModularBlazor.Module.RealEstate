@@ -170,6 +170,10 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("LastSkipReasons")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
                     b.Property<int>("LastSkipped")
                         .HasColumnType("int");
 

@@ -12,6 +12,7 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("realestate", "RealEstate", "realestate", Icon = "notebook-pen", Order = 50)]
 [assembly: MenuLink("realestate-locations", "Locations", "realestate/locations", Icon = "map-pin", Order = 51)]
 [assembly: MenuLink("realestate-leads", "Leads", "realestate/leads", Icon = "inbox", Order = 52)]
+[assembly: MenuLink("realestate-import", "Import sources", "realestate/import", Icon = "download", Order = 54)]
 [assembly: MenuLink("realestate-agent", "My public profile", "realestate/agent", Icon = "user-check", Order = 53)]
 
 // A pane in the Content Designer's studio, beside the open post's design (as Module.Search's "Related" and Module.Ai's

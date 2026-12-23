@@ -117,7 +117,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         catch (ImportSourceException e) { error = e.Message; }
 
         var finished = clock.GetUtcNow();
-        state.Finished(finished, reached, created, updated, skipped, error, expired, fullPass && error is null);
+        state.Finished(finished, reached, created, updated, skipped, error, expired, fullPass && error is null, reasons);
         await states.UpdateAsync(state, ct);
         if (error is not null) log.LogWarning("Real Estate import {Source}: {Error}", sourceName, error);
         log.LogInformation("Real Estate import {Source}: {Created} created, {Updated} updated, {Unchanged} unchanged, {Skipped} skipped, {Expired} taken down", sourceName, created, updated, unchanged, skipped, expired);
