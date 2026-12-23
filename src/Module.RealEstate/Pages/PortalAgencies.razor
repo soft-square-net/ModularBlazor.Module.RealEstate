@@ -88,7 +88,7 @@
         <p class="mud-typography mud-typography-body2">@StateText(a)</p>
         @if (a.Problem is not null)
         {
-          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Settings: {0}", a.Problem]</p>
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Settings: {0}", L[a.Problem].Value]</p>
         }
         @if (a.LastError is not null)
         {
@@ -96,12 +96,12 @@
         }
         <dl class="mn-facts">
           <dt>@L["Every"]</dt><dd>@L["{0} minutes", a.IntervalMinutes]</dd>
-          <dt>@L["Last run"]</dt><dd dir="ltr">@Stamp(a.LastRunAt)</dd>
+          <dt>@L["Last run"]</dt><dd><bdi dir="ltr">@Stamp(a.LastRunAt)</bdi></dd>
           <dt>@L["Last run: created"]</dt><dd>@a.Created</dd>
           <dt>@L["Last run: updated"]</dt><dd>@a.Updated</dd>
           <dt>@L["Last run: skipped"]</dt><dd>@a.Skipped</dd>
           <dt>@L["Listings from this agency"]</dt><dd>@a.Listings (@L["{0} taken down", a.TakenDown])</dd>
-          <dt>@L["Agreement"]</dt><dd dir="ltr">@(a.AgreementAt is null ? "–" : Stamp(a.AgreementAt) + " · " + a.AgreementVersion)</dd>
+          <dt>@L["Agreement"]</dt><dd><bdi dir="ltr">@(a.AgreementAt is null ? "–" : Stamp(a.AgreementAt) + " · " + a.AgreementVersion)</bdi></dd>
           <dt>@L["Client secret"]</dt><dd>@(a.HasSecret ? L["Saved"] : L["None"])</dd>
         </dl>
 

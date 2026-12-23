@@ -40,3 +40,14 @@
 .mn-badge-review { background: var(--mud-palette-info, #2196f3); color: #fff; }
 .mn-badge-returned { background: var(--mud-palette-warning, #ff9800); color: #000; }
 .mn-badge-rejected { background: var(--mud-palette-error, #f44336); color: #fff; }
+
+/* Portal screens: visible borders on plain inputs, one line for a timestamp, duplicates rows that wrap. */
+.mn-form input.mud-input-slot, .mn-form textarea.mud-input-slot, .mn-form select.mud-input-slot {
+  inline-size: 100%; box-sizing: border-box; padding: 8px 12px; margin-block-end: 8px; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--mud-palette-lines-inputs, rgba(128,128,128,.6)); border-radius: var(--mud-default-borderradius, 4px);
+}
+.mn-form input.mud-input-slot:disabled { opacity: .6; }
+.mn-form input.mud-input-slot:focus { outline: 2px solid var(--mud-palette-primary, #594ae2); outline-offset: 1px; }
+.mn-nowrap { white-space: nowrap; }
+.mn-dup-item { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-block-end: 12px; }
+.mn-dup-item > strong, .mn-dup-item > .mn-dup-note { flex: 1 1 100%; }
