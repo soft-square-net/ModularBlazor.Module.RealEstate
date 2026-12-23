@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
+using soft.square.net.WebApi.Modules.RealEstate.Core.ImportAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
@@ -32,6 +33,8 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
     public DbSet<ReviewOccurrence> ReviewOccurrences => Set<ReviewOccurrence>();
     public DbSet<AppliedReviewCommand> AppliedReviewCommands => Set<AppliedReviewCommand>();
     public DbSet<Location> Locations => Set<Location>();
+    public DbSet<ImportedListing> ImportedListings => Set<ImportedListing>();
+    public DbSet<ImportState> ImportStates => Set<ImportState>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

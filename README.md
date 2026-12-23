@@ -509,3 +509,27 @@ Nothing here is committed to this repo: secrets and per-host settings stay in th
 
 Changing the workflow means shipping a new version file (`listing-review.v2.json`) in the module; a released version never changes, and runs already started finish on
 the version they began with.
+
+## RESO importer (phase T7, I1: create and update)
+
+The module can read listings from another system's RESO Web API (another tenant of this platform, or an MLS) and keep them as read-only listings. Plan: `docs/t7-reso-importer-plan.md`. This first part creates and updates; pictures, taking listings down and the report come in I2 and I3.
+
+Sources are set in the **host's configuration**, never on a page and never in the repository (the secret stays out of the module's settings too):
+
+```json
+"RealEstate": { "Import": { "Sources": { "nile-mls": {
+  "Enabled": true,
+  "BaseUrl": "https://mls.example.com/reso",
+  "TokenUrl": "https://id.example.com/connect/token",
+  "ClientId": "...", "ClientSecret": "...", "Scope": "reso",
+  "Tenant": "portal",
+  "ListAgentUserId": "<id of the tenant's import service user>",
+  "DefaultCurrency": "EGP", "IntervalHours": 6
+} } } }
+```
+
+- Nothing is read until `Enabled` is true. A source with a wrong setting is logged and skipped; the others go on.
+- Every imported listing has `Origin = Imported`, belongs to `ListAgentUserId` and cannot be edited, moved through statuses, featured or given media by anyone: only the importer changes it. The source's own agents and offices are not imported.
+- A run asks for `ModificationTimestamp ge <watermark>` ordered by it, follows `@odata.nextLink` (same host only), matches records by `ListingKey` (stored in `imported_listings` per tenant and source), writes only when the mapped content changed, and records the watermark, counts and last error (`import_states`).
+- Limits: https only, no redirects, public addresses only (unless `AllowPrivateAddresses`), 30 s per request, 5 MB per answer, 50 pages and 10,000 records per run. A record this module cannot take (unknown status, no type, no timestamp, no city while on the market) is skipped with a reason; it never stops the run.
+- A listing's `ListingChanged` event is published for every create and update, so Search and the widgets follow.

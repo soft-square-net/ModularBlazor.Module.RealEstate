@@ -14,6 +14,7 @@ public sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         // Enums as text: readable in the database and stable when a value is added in the middle.
         listing.Property(l => l.Status).HasConversion<string>().HasMaxLength(24);
         listing.Property(l => l.Purpose).HasConversion<string>().HasMaxLength(16);
+        listing.Property(l => l.Origin).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ListingOrigin.Local);
         listing.Property(l => l.Title).HasMaxLength(Listing.TitleMaxLength);
         listing.Property(l => l.PropertyType).HasMaxLength(Listing.TypeMaxLength);
         listing.Property(l => l.PropertySubType).HasMaxLength(Listing.TypeMaxLength);
