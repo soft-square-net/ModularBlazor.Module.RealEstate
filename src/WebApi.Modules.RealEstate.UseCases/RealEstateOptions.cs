@@ -30,6 +30,9 @@ public sealed class RealEstateOptions
     /// </summary>
     public bool ReviewRequired { get; set; }
 
+    /// <summary>The most requests one client address may make to the RESO routes a minute (a batch counts each request in it); over it the answer is 429 with Retry-After. 0 turns the limit off.</summary>
+    public int ResoRequestsPerMinute { get; set; } = 120;
+
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }

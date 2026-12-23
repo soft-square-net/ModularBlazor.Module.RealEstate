@@ -21,6 +21,7 @@ public static class ServiceConfigs
         // Services shared by several use cases go here (AddScoped<...>()); Mediator handlers need no registration.
 
         // The review workflow: the platform's guards as they are, and the module's side of the contract.
+        services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.Web.Reso.ResoRateLimiter>();
         services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowCommandGuard>();
         services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowEventGuard>();
         services.AddScoped<soft.square.net.WebApi.Contracts.Workflows.WorkflowApproversGuard>();
