@@ -30,6 +30,9 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     public Guid ListingKey { get; private set; }
 
     public ListingStatus Status { get; private set; }
+
+    /// <summary>Local (an agent of the tenant owns the data) or Imported (the importer keeps it in step with another RESO Web API; nobody edits it by hand).</summary>
+    public ListingOrigin Origin { get; private set; }
     public string Title { get; private set; } = "";
     public ListingPurpose Purpose { get; private set; }
     public string PropertyType { get; private set; } = "";
@@ -139,6 +142,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void SubmitForReview(DateTimeOffset now)
     {
+        EnsureLocal();
         if (Status != ListingStatus.Draft) throw new DomainException($"Only a draft can be submitted for review; this one is {Status}.");
         if (UnitId is null) throw new DomainException("A listing under review needs its agency unit: put it in a unit first.");
         RequireComplete();
@@ -167,6 +171,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>Puts the listing in a unit (or takes it out with null). Validates the path; closed and canceled listings are final.</summary>
     public void SetUnit(Guid? unitId, string? unitPath, DateTimeOffset now)
     {
+        EnsureLocal();
         if (Status is ListingStatus.Closed or ListingStatus.Canceled) throw new DomainException($"A {Status} listing cannot be changed.");
         var path = UnitPathRules.Require(unitId, unitPath);
         if (unitId == UnitId && path == UnitPath) return;
@@ -198,6 +203,44 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     public const int CaptionMaxLength = 200;
     public const int AssetIdMaxLength = 64;
 
+    /// <summary>
+    /// A listing mirrored from an import source, in the status the source gave it (a RESO status, never Draft or In Review). It owns the data
+    /// of the source: only <see cref="ApplyImport"/> changes it afterwards.
+    /// </summary>
+    public static Listing Import(string agent, ListingDetails details, ListingStatus status, DateTimeOffset now)
+    {
+        var listing = Create(agent, details, now);
+        listing.Origin = ListingOrigin.Imported;
+        listing.TakeImportedStatus(status, now);
+        return listing;
+    }
+
+    /// <summary>The importer's update: the source's details and status replace what is here (a changed price is added to the history).</summary>
+    public void ApplyImport(ListingDetails details, ListingStatus status, DateTimeOffset now)
+    {
+        if (Origin != ListingOrigin.Imported) throw new DomainException("Only an imported listing is changed by the importer.");
+        Apply(details, ListAgentKey, now);
+        OriginalListPrice ??= ListPrice;
+        TakeImportedStatus(status, now);
+    }
+
+    private void TakeImportedStatus(ListingStatus to, DateTimeOffset now)
+    {
+        if (to is ListingStatus.Draft or ListingStatus.InReview) throw new DomainException($"A source cannot give a listing the status {to}.");
+        if (ListingStatuses.IsPublishing(to)) RequireComplete();
+        if (to == ListingStatus.Active) OnMarketDate ??= now;
+        Status = to;
+        HoldUntil = null;
+        if (!ListingStatuses.IsPublishing(to) && to != ListingStatus.Hold) ClearFeature();
+        Touch(now);
+    }
+
+    /// <summary>An imported listing belongs to its source: hand edits would be overwritten by the next run, so they are refused.</summary>
+    private void EnsureLocal()
+    {
+        if (Origin == ListingOrigin.Imported) throw new DomainException("This listing is imported from another system: its source owns the data.");
+    }
+
     public static Listing Create(string agent, ListingDetails details, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(agent) || agent.Length > UserIdLength) throw new DomainException("A listing needs its agent.");
@@ -217,6 +260,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// <summary>Changes the details; a changed price is added to the history. Closed and canceled listings are final.</summary>
     public void Edit(ListingDetails details, string agent, DateTimeOffset now)
     {
+        EnsureLocal();
         if (Status is ListingStatus.Closed or ListingStatus.Canceled)
             throw new DomainException($"A {Status} listing cannot be changed.");
         Apply(details, agent, now);
@@ -231,6 +275,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void ChangeStatus(ListingStatus to, decimal? closePrice, DateTimeOffset now, DateTimeOffset? holdUntil = null, bool byReview = false)
     {
+        EnsureLocal();
         if (ReviewLive && !byReview) throw new DomainException("The listing is under review: its reviewer decides, or withdraw it from review first.");
         if (!ListingStatuses.Next(Status).Contains(to))
             throw new DomainException($"A {Status} listing cannot become {to}.");
@@ -260,6 +305,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void Feature(DateTimeOffset until, bool sponsored, DateTimeOffset now)
     {
+        EnsureLocal();
         if (!ListingStatuses.IsPublishing(Status)) throw new DomainException("Only a listing on the market can be featured.");
         if (until <= now || until > now.AddDays(MaxFeaturedDays)) throw new DomainException($"A promotion ends within {MaxFeaturedDays} days from now.");
         IsFeatured = true;
@@ -313,6 +359,7 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
     /// </summary>
     public void SetMedia(IReadOnlyList<MediaInput> items, DateTimeOffset now)
     {
+        EnsureLocal();
         if (Status is ListingStatus.Closed or ListingStatus.Canceled)
             throw new DomainException($"A {Status} listing cannot be changed.");
         var next = new List<ListingMedia>();

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.RealEstate.Infrastructure;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
@@ -39,6 +40,13 @@ public static class ServiceConfigs
         services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads.LeadRetentionJob>();
 
         services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Listings.Lifecycle.ListingLifecycleJob>();
+
+        // The importer: sources come from the host's configuration (RealEstate:Import), never from a page.
+        services.Configure<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportOptions>(settings.GetSection("RealEstate:Import"));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.IResoSourceFactory, soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ResoSourceFactory>();
+        services.AddScoped<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportRunner>();
+        services.AddHostedService<soft.square.net.WebApi.Modules.RealEstate.UseCases.Import.ImportJob>();
 
         services.AddMediatorSourceGen();
         return services;

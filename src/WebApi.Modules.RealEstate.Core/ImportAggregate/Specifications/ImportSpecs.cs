@@ -1,0 +1,13 @@
+namespace soft.square.net.WebApi.Modules.RealEstate.Core.ImportAggregate.Specifications;
+
+/// <summary>The row that ties a source's record to a local listing, tracked (to update it).</summary>
+public sealed class ImportedBySourceKeySpec : SingleResultSpecification<ImportedListing>
+{
+    public ImportedBySourceKeySpec(string sourceName, string sourceKey) => Query.Where(r => r.SourceName == sourceName && r.SourceKey == sourceKey);
+}
+
+/// <summary>Where a source stands in this tenant, tracked.</summary>
+public sealed class ImportStateBySourceSpec : SingleResultSpecification<ImportState>
+{
+    public ImportStateBySourceSpec(string sourceName) => Query.Where(s => s.SourceName == sourceName);
+}
