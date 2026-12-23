@@ -33,6 +33,12 @@ public sealed class RealEstateOptions
     /// <summary>The most requests one client address may make to the RESO routes a minute (a batch counts each request in it); over it the answer is 429 with Retry-After. 0 turns the limit off.</summary>
     public int ResoRequestsPerMinute { get; set; } = 120;
 
+    /// <summary>
+    /// When true the RESO routes need a signed-in caller who holds <c>realestate.reso</c> (a partner's service client, granted in this tenant); the
+    /// allowance is then counted per caller, not per address. Off (anonymous) by default, as the public pages are.
+    /// </summary>
+    public bool ResoRequireSignIn { get; set; }
+
     /// <summary>The address of the agency's privacy page, shown with the consent text (empty: none).</summary>
     public string? PrivacyUrl { get; set; }
 }

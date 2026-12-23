@@ -20,7 +20,7 @@ public sealed class RealEstateModule : IRuntimeModule
     public static ModuleManifest Declared { get; } = new(Id, "RealEstate", "0.1.0", Id)
     {
         Description = "Real estate listings for sale and rent, with price history and a lifecycle, aligned with the RESO Data Dictionary.",
-        DefaultSettings = new Dictionary<string, string?> { ["RealEstate:MaxPageSize"] = "100", ["RealEstate:LeadRetentionMonths"] = "24", ["RealEstate:LeadsPerHour"] = "60", ["RealEstate:LeadForm"] = "false", ["RealEstate:LifecycleIntervalMinutes"] = "15", ["RealEstate:LeadPurgeIntervalHours"] = "6", ["RealEstate:ReviewRequired"] = "false", ["RealEstate:ResoRequestsPerMinute"] = "120" },
+        DefaultSettings = new Dictionary<string, string?> { ["RealEstate:MaxPageSize"] = "100", ["RealEstate:LeadRetentionMonths"] = "24", ["RealEstate:LeadsPerHour"] = "60", ["RealEstate:LeadForm"] = "false", ["RealEstate:LifecycleIntervalMinutes"] = "15", ["RealEstate:LeadPurgeIntervalHours"] = "6", ["RealEstate:ReviewRequired"] = "false", ["RealEstate:ResoRequestsPerMinute"] = "120", ["RealEstate:ResoRequireSignIn"] = "false" },
         Permissions = RealEstatePermissions.All,
         // Integration event patterns this module handles: the host binds the module's queue to them at install.
         Subscriptions = RealEstateEvents.Subscriptions,

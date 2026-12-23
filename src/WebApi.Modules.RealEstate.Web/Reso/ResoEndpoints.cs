@@ -12,7 +12,7 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Web.Reso;
 /// A read-only RESO Web API (an OData v4 subset), under <c>/reso</c>: the service document, <c>$metadata</c>, <c>Property</c> (with
 /// <c>$filter $orderby $select $top $skip $count $expand=Media</c>) and <c>Property('key')</c>, and <c>Lookup</c> (the fixed enumerations). Only listings that are on the market, and
 /// only the Data Dictionary fields in <see cref="ResoModel.Property"/>: the same facts the public pages show. It is not RESO-certified
-/// (see the README for the subset). Anonymous for now; partner sign-in (OAuth 2 client credentials) comes in a later part. Every request counts against a per-client
+/// (see the README for the subset). Anonymous for now; partner sign-in (OAuth 2 client credentials) is optional: with <c>RealEstate:ResoRequireSignIn</c> a caller needs <c>realestate.reso</c>. Every request counts against a per-client
 /// allowance (<c>RealEstate:ResoRequestsPerMinute</c>), and <c>POST $batch</c> runs up to ten GET requests in one call (the OData JSON batch format).
 /// </summary>
 public static class ResoEndpoints
@@ -34,6 +34,7 @@ public static class ResoEndpoints
         group.AddEndpointFilter(async (context, next) =>
         {
             var http = context.HttpContext;
+            if (await GateAsync(http, context.HttpContext.RequestAborted) is { } denied) return denied;
             if (Limit(http, 1) is { } refused) return refused;
             return await next(context);
         });
@@ -209,6 +210,25 @@ public static class ResoEndpoints
         return ErrorReply(404, "There is no such resource.");
     }
 
+    /// <summary>
+    /// With <c>RealEstate:ResoRequireSignIn</c> on: 401 (with <c>WWW-Authenticate: Bearer</c>) for an anonymous caller and 403 for one without
+    /// <see cref="RealEstatePermissions.Reso"/>; a caller who passes is counted by their own id, not their address. Null when the request may go on.
+    /// </summary>
+    private static async Task<Microsoft.AspNetCore.Http.IResult?> GateAsync(HttpContext http, CancellationToken ct)
+    {
+        if (http.RequestServices.GetService<IOptions<RealEstateOptions>>()?.Value.ResoRequireSignIn != true) return null;
+        Prepare(http);
+        var access = http.RequestServices.GetService<IAccessScopes>();
+        if (access?.UserId is not { Length: > 0 } caller)
+        {
+            http.Response.Headers.WWWAuthenticate = "Bearer";
+            return Error(401, "Sign in with a partner client (OAuth 2 client credentials) to read this feed.");
+        }
+        if (!await access.HasPermissionAsync(RealEstatePermissions.Reso, ct)) return Error(403, "This client may not read the feed.");
+        http.Items["reso.client"] = "client:" + caller;
+        return null;
+    }
+
     /// <summary>Takes <paramref name="cost"/> from the caller's allowance; a 429 answer when it is used up, else null.</summary>
     private static Microsoft.AspNetCore.Http.IResult? Limit(HttpContext http, int cost)
     {
@@ -216,7 +236,7 @@ public static class ResoEndpoints
         var limiter = http.RequestServices.GetService<ResoRateLimiter>();
         var limit = http.RequestServices.GetService<IOptions<RealEstateOptions>>()?.Value.ResoRequestsPerMinute ?? 0;
         if (limiter is null) return null;
-        var client = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var client = http.Items["reso.client"] as string ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (limiter.TryTake(client, cost, limit, out var wait)) return null;
         http.Response.Headers.RetryAfter = wait.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Prepare(http);
