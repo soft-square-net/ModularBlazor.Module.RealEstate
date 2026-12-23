@@ -136,6 +136,13 @@ public sealed class PortalOnDatabase : IDisposable
             .AddScoped(sp =>
             {
                 var c = sp.GetRequiredService<RealEstateDbContext>();
+                var pictures = Substitute.For<IOptionsMonitor<ImportOptions>>();
+                pictures.CurrentValue.Returns(new ImportOptions());
+                return new PictureCopier(new EfRepository<Listing>(c), new EfRepository<ImportState>(c), Substitute.For<IPictureFetcher>(), _events, pictures, _clock, NullLogger<PictureCopier>.Instance);
+            })
+            .AddScoped(sp =>
+            {
+                var c = sp.GetRequiredService<RealEstateDbContext>();
                 return new ImportRunner(new EfRepository<Listing>(c), new EfRepository<ImportedListing>(c), new EfRepository<ImportState>(c), _events, _clock, NullLogger<ImportRunner>.Instance);
             })
             .BuildServiceProvider();

@@ -85,6 +85,14 @@ public sealed class ImportJob(ITenantDirectory directory, IServiceProvider servi
                     await agencies.UpdateAsync(agency, ct);
                 }
 
+                var copier = provider.GetRequiredService<PictureCopier>();
+                foreach (var agency in await agencies.ListAsync(new CopyCleanupPendingPortalAgenciesSpec(), ct))
+                {
+                    if (await copier.RemoveCopiesAsync(agency.SourceName, TakeDownBatch, ct)) continue;
+                    agency.CopyCleanupFinished(clock.GetUtcNow());
+                    await agencies.UpdateAsync(agency, ct);
+                }
+
                 var enabled = await agencies.ListAsync(new EnabledPortalAgenciesSpec(), ct);
                 if (enabled.Count == 0) continue;
                 var protector = provider.GetRequiredService<ISecretProtector>();
@@ -94,10 +102,14 @@ public sealed class ImportJob(ITenantDirectory directory, IServiceProvider servi
                     {
                         var source = PortalAgencySource.TryBuild(agency, tenant.Id, protector, options.CurrentValue.AllowedHosts, out var problem);
                         if (source is null) { log.LogWarning("Real Estate portal agency {Agency} ({Tenant}): not read: {Problem}", agency.Slug, tenant.Id, problem); continue; }
-                        if (!await runner.IsDueAsync(agency.SourceName, source, ct)) continue;
-                        using var feed = sources.Create(agency.SourceName, source);
-                        await runner.RunAsync(agency.SourceName, source, feed, ct);
-                        ran++;
+                        if (await runner.IsDueAsync(agency.SourceName, source, ct))
+                        {
+                            using var feed = sources.Create(agency.SourceName, source);
+                            await runner.RunAsync(agency.SourceName, source, feed, ct);
+                            ran++;
+                        }
+                        // The pictures of an agency that agreed to copies, a pass at a time (the budget spreads a first big run over several ticks).
+                        if (agency.CopyPictures) await copier.CopyAsync(agency.SourceName, ct);
                     }
                     catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
                     {

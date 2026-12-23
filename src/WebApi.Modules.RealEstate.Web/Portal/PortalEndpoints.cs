@@ -69,6 +69,21 @@ public sealed class SetAgencyEnabled : IEndpoint
         (await sender.Send(new SetPortalAgencyEnabledCommand(id, body.Version, body.Enabled, body.AcceptAgreement), ct)).ToOkResult();
 }
 
+/// <summary>The request body of turning the copying of an agency's photos on or off.</summary>
+public sealed record PortalAgencyCopyPictures(int Version, bool CopyPictures, bool AcceptCopyAgreement);
+
+public sealed class SetAgencyCopyPictures : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder portal) =>
+        portal.MapPost("/agencies/{id:int}/copy-pictures", HandleAsync)
+            .RequirePermission(RealEstatePermissions.Portal)
+            .WithName("RealEstate_SetPortalAgencyCopyPictures")
+            .WithSummary("Turn the portal's own copies of an agency's photos on (needs the copy agreement; only while the agency is switched off) or off (the copies are deleted and the listings show the agency's pictures again).");
+
+    private static async Task<Results<Ok<PortalAgencyDto>, ProblemHttpResult>> HandleAsync(int id, PortalAgencyCopyPictures body, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SetPortalAgencyCopyPicturesCommand(id, body.Version, body.CopyPictures, body.AcceptCopyAgreement), ct)).ToOkResult();
+}
+
 public sealed class TestAgency : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder portal) =>
@@ -115,6 +130,15 @@ public sealed class GetAgreement : IEndpoint
                 TypedResults.Ok(new PortalAgreementDto(PortalAgreement.Version, string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en", PortalAgreement.For(language))))
             .RequirePermission(RealEstatePermissions.Portal)
             .WithName("RealEstate_GetPortalAgreement");
+}
+
+public sealed class GetCopyAgreement : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder portal) =>
+        portal.MapGet("/agreement/copies", (string? language) =>
+                TypedResults.Ok(new PortalAgreementDto(PortalAgreement.CopyVersion, string.Equals(language, "ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en", PortalAgreement.ForCopies(language))))
+            .RequirePermission(RealEstatePermissions.Portal)
+            .WithName("RealEstate_GetPortalCopyAgreement");
 }
 
 /// <summary>GET /portal/duplicates: groups of listings of different agencies that look like the same property (a heuristic; nothing is hidden by it).</summary>

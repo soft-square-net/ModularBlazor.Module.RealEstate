@@ -56,6 +56,17 @@ public sealed partial class PortalAgency : AggregateRoot<int>, ITenantOwned
     /// <summary>Set when the agency is switched off: its listings are still being taken down (a job finishes what a request began).</summary>
     public bool TakeDownPending { get; private set; }
 
+    /// <summary>
+    /// Whether the portal keeps its own copies of this agency's photos (phase P5). Off by default; it changes only while the agency is switched off, and turning
+    /// it on needs the copy agreement (<see cref="CopyAgreementVersion"/>), which is stronger than showing the listings.
+    /// </summary>
+    public bool CopyPictures { get; private set; }
+    public string? CopyAgreementVersion { get; private set; }
+    public string? CopyAgreementBy { get; private set; }
+    public DateTimeOffset? CopyAgreementAt { get; private set; }
+    /// <summary>Set when copies must be deleted (copying was turned off, the agency was switched off or deleted): a job finishes it.</summary>
+    public bool CopyCleanupPending { get; private set; }
+
     public string? AgreementVersion { get; private set; }
     public string? AgreementBy { get; private set; }
     public DateTimeOffset? AgreementAt { get; private set; }
@@ -125,6 +136,40 @@ public sealed partial class PortalAgency : AggregateRoot<int>, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Turns copying on or off. Only while the agency is switched off. On needs the agreement of <paramref name="agreementVersion"/> (accepted by
+    /// <paramref name="userId"/>); off marks the copies for deletion.
+    /// </summary>
+    public void SetCopyPictures(bool copy, string? agreementVersion, string? userId, DateTimeOffset now)
+    {
+        EnsureNotDeleted();
+        if (Enabled) throw new DomainException("Switch the agency off before changing whether its pictures are copied.");
+        if (copy == CopyPictures) return;
+        if (copy)
+        {
+            if (string.IsNullOrWhiteSpace(agreementVersion) || agreementVersion.Length > AgreementVersionMaxLength) throw new DomainException("The copy agreement has no version.");
+            if (string.IsNullOrWhiteSpace(userId) || userId.Length > UserIdLength) throw new DomainException("An agreement is accepted by a user.");
+            CopyAgreementVersion = agreementVersion;
+            CopyAgreementBy = userId;
+            CopyAgreementAt = now;
+            CopyPictures = true;
+            CopyCleanupPending = false;
+        }
+        else
+        {
+            CopyPictures = false;
+            CopyCleanupPending = true;
+        }
+        Touch(now);
+    }
+
+    public void CopyCleanupFinished(DateTimeOffset now)
+    {
+        if (!CopyCleanupPending) return;
+        CopyCleanupPending = false;
+        Touch(now);
+    }
+
     public void Enable(DateTimeOffset now)
     {
         EnsureNotDeleted();
@@ -132,6 +177,7 @@ public sealed partial class PortalAgency : AggregateRoot<int>, ITenantOwned
         if (Enabled) return;
         Enabled = true;
         TakeDownPending = false; // listings still waiting to be taken down come back with the next full read
+        if (CopyPictures) CopyCleanupPending = false; // copying goes on, so the copies are kept
         Touch(now);
     }
 
@@ -141,6 +187,7 @@ public sealed partial class PortalAgency : AggregateRoot<int>, ITenantOwned
         if (!Enabled) return;
         Enabled = false;
         TakeDownPending = true;
+        if (CopyPictures) CopyCleanupPending = true; // a switched-off agency's pictures are not kept
         Touch(now);
     }
 
@@ -156,6 +203,7 @@ public sealed partial class PortalAgency : AggregateRoot<int>, ITenantOwned
         if (Enabled) throw new DomainException("Switch the agency off before deleting it.");
         if (DeletedAt is not null) return;
         DeletedAt = now;
+        if (CopyPictures) CopyCleanupPending = true;
         Touch(now);
     }
 

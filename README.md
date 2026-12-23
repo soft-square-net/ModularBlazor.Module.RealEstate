@@ -650,3 +650,34 @@ Two agencies can list the same flat. The portal's staff (permission `realestate.
 - **Agency health** (last run, created/updated/skipped, last error, back-off, listings and taken down) was already on the agency page from P1; P4 adds nothing there.
 - **Not checked:** a browser look at the page, the migration on real MySql/Oracle, and how well the thresholds fit real Egyptian listings (they are constants in `DuplicateFinder`).
 
+
+## Multi-agency portal: picture copies (phase T8, P5)
+
+By default a portal **hotlinks** an agency's photos: the visitor's browser loads them from the agency's server. Phase P5 lets the portal keep **its own copy**
+of each photo of an agency that agreed to it: faster pages, no broken pictures when an agency changes its host, and no visitor contacting hundreds of
+hosts. It is **off by default and per agency**, and only used together with Storage (see below). Plan and decisions: `docs/t8-p5-picture-copy-plan.md`.
+
+- **Switch.** On the agency card: "Copy the pictures" / "Stop copying pictures", only while the agency is **switched off**. Turning it on needs a second
+  agreement (`GET /portal/agreement/copies?language=`; version `PortalAgreement.CopyVersion`), kept with who accepted it and when. Counsel should read the text
+  before a portal uses it (Q11); it is a draft, not legal advice.
+- **The pass.** After each read of an enabled agency that copies (and on every job tick, so a big first run is spread over several), the job takes the live
+  listings of the agency that still have a hotlinked photo and, for each photo: downloads it (https and **public addresses only**, at most 3 redirects, no
+  cookies, nothing of the portal sent), checks the bytes (**JPEG, PNG, WebP or AVIF**, never the server's word), hands it to the host's `IFileIngest`
+  (Platform preview.46+), and points the listing at the copy. `ListingMedia.SourceUrl` keeps the agency's address, `ContentHash` the SHA-256, `AssetId`
+  the Storage file. Photos with the same bytes (two listings, a relisted property) share **one file**.
+- **Limits** (`RealEstate:Import:Pictures`): `MaxFileBytes` 10 MB, `PassBudgetBytes` 200 MB per pass and agency, `ListingsPerPass` 25, `FetchTimeoutSeconds` 20.
+  Storage has its own (`Storage:IngestMaxBytes`, the tenant's quota).
+- **A photo that cannot be copied stays a hotlink.** It never fails or delays a record. A failed download counts a try; after 3 it is left alone. Too big, not a
+  picture, or refused by Storage: given up at once. A record that comes again keeps the copy of every photo it still has (it is not fetched again) and the
+  copies of photos it dropped are deleted.
+- **Taking copies away.** "Stop copying", switching the agency off, deleting it, or a listing leaving the feed brings the agency's addresses back and deletes the
+  files no other listing uses (a job finishes a big agency in batches of 500 listings). Switching the agency on again copies again.
+- **Without Storage** (no `IFileIngest` on the host, or the Storage module not loaded) nothing is tried and nothing is lost: the portal keeps hotlinking.
+- **Report.** The agency card shows the last pass: copied, failed, skipped. Migration `PictureCopies` (all four providers) adds the agency's copy switch and
+  agreement, `ListingMedia.SourceUrl` / `ContentHash` / `CopyTries`, and the counters of the import state.
+
+Photos are public: Storage keeps them in the public folder `Imported files / realestate / agencies / <slug>` and serves them anonymously through its
+`/api/storage/public/...` route. Needs Storage with `IFileIngestor` (Module.Storage PR #51) on the host.
+
+Not in P5: resizing or format conversion, floor plans, brochures and tours (photos only), a portal-wide default for new agencies, a real Storage or a real
+agency tried end to end.

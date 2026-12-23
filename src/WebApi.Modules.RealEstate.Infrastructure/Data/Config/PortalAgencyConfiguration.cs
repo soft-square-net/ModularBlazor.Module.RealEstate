@@ -24,6 +24,8 @@ public sealed class PortalAgencyConfiguration : IEntityTypeConfiguration<PortalA
         agency.Property(a => a.DefaultCurrency).HasMaxLength(3);
         agency.Property(a => a.AgreementVersion).HasMaxLength(PortalAgency.AgreementVersionMaxLength);
         agency.Property(a => a.AgreementBy).HasMaxLength(PortalAgency.UserIdLength);
+        agency.Property(a => a.CopyAgreementVersion).HasMaxLength(PortalAgency.AgreementVersionMaxLength);
+        agency.Property(a => a.CopyAgreementBy).HasMaxLength(PortalAgency.UserIdLength);
         agency.Property(a => a.Version).IsConcurrencyToken();
         agency.Ignore(a => a.SourceName);
         agency.Ignore(a => a.HasSecret);

@@ -28,6 +28,18 @@ public sealed class EnabledPortalAgenciesSpec : Specification<PortalAgency>
     public EnabledPortalAgenciesSpec() => Query.Where(a => a.Enabled && a.DeletedAt == null).OrderBy(a => a.Slug);
 }
 
+/// <summary>The agencies that are read and whose pictures are copied (phase P5).</summary>
+public sealed class CopyingPortalAgenciesSpec : Specification<PortalAgency>
+{
+    public CopyingPortalAgenciesSpec() => Query.Where(a => a.Enabled && a.CopyPictures && a.DeletedAt == null).OrderBy(a => a.Slug);
+}
+
+/// <summary>The agencies whose copies are still being deleted (deleted agencies too).</summary>
+public sealed class CopyCleanupPendingPortalAgenciesSpec : Specification<PortalAgency>
+{
+    public CopyCleanupPendingPortalAgenciesSpec() => Query.Where(a => a.CopyCleanupPending);
+}
+
 /// <summary>The agencies whose listings are still being taken down.</summary>
 public sealed class TakeDownPendingPortalAgenciesSpec : Specification<PortalAgency>
 {

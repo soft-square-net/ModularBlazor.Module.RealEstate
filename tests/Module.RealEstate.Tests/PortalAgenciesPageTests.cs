@@ -66,6 +66,23 @@ public sealed class PortalAgenciesPageTests : RealEstateTestContext
     }
 
     [Fact]
+    public void Copying_the_pictures_is_offered_only_while_the_agency_is_off_and_asks_for_its_own_agreement()
+    {
+        var cut = Loaded();
+
+        cut.Find("section[data-agency=cairo-homes]").QuerySelector("[data-action=copy-on]").ShouldBeNull(); // on: copying is changed while it is off
+        cut.Find("section[data-agency=nile-estates] #mn-portal-pictures-2").TextContent.ShouldContain("agency's own server");
+        cut.Find("section[data-agency=nile-estates] [data-action=copy-on]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("#mn-portal-copy-agreement").TextContent.ShouldContain("keep copies"));
+        cut.Find("#mn-portal-copy-confirm").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#mn-portal-copy-agree").Change(true);
+        cut.Find("#mn-portal-copy-confirm").Click();
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/realestate/portal/agencies/2/copy-pictures")));
+        Api.Bodies.ShouldContain(b => b.Contains("\"copyPictures\":true") && b.Contains("\"acceptCopyAgreement\":true"));
+    }
+
+    [Fact]
     public void The_edit_form_locks_the_connection_of_an_agency_that_is_on_and_keeps_the_secret_field_empty()
     {
         var cut = Loaded();

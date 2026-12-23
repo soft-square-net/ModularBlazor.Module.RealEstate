@@ -18,7 +18,7 @@ public sealed record ImportRunResult(int Created, int Updated, int Unchanged, in
 /// what was done stays done: the watermark moves only as far as the records that were handled, the error is stored, and the source backs off.
 /// </summary>
 public sealed class ImportRunner(IRepository<Listing> listings, IRepository<ImportedListing> imported, IRepository<ImportState> states, IIntegrationEvents events,
-    TimeProvider clock, ILogger<ImportRunner> log)
+    TimeProvider clock, ILogger<ImportRunner> log, PictureCopier? copier = null)
 {
     private const int MaxReasons = 20;
     private const int MaxReturnsPerPass = 50;
@@ -150,9 +150,11 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         var from = listing.Status;
         row.TakenDown(clock.GetUtcNow());
         var tookDown = listing.TakeDown(clock.GetUtcNow());
+        var copies = copier?.Withdraw(listing) ?? []; // a listing that left the feed keeps no copies
         if (tookDown)
             events.Publish(RealEstateEvents.ListingStatusChanged, new ListingStatusChanged(listing.Id, listing.Version, from.ToString(), listing.Status.ToString()), RealEstateEvents.ListingSubject(listing.Id));
         await listings.UpdateAsync(listing, ct); // one save: the listing, the row and the event
+        if (copier is not null && copies.Count > 0) await copier.DeleteUnusedAsync(copies, ct);
         return tookDown;
     }
 
@@ -189,6 +191,7 @@ public sealed class ImportRunner(IRepository<Listing> listings, IRepository<Impo
         events.Publish(RealEstateEvents.ListingChanged, new ListingChanged(listingOfRow.Id, listingOfRow.Version, listingOfRow.Title), RealEstateEvents.ListingSubject(listingOfRow.Id));
         row.Seen(record.Modified, record.Hash, now);
         await listings.UpdateAsync(listingOfRow, ct); // one save: the listing, the row and the event
+        if (copier is not null) await copier.DeleteUnusedAsync(listingOfRow.TakeOrphanedCopies(), ct); // copies of pictures the record no longer has
         return Written.Updated;
     }
 }

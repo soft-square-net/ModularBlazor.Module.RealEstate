@@ -103,6 +103,7 @@
           <dt>@L["Listings from this agency"]</dt><dd>@a.Listings (@L["{0} taken down", a.TakenDown])</dd>
           <dt>@L["Agreement"]</dt><dd><bdi dir="ltr">@(a.AgreementAt is null ? "–" : Stamp(a.AgreementAt) + " · " + a.AgreementVersion)</bdi></dd>
           <dt>@L["Client secret"]</dt><dd>@(a.HasSecret ? L["Saved"] : L["None"])</dd>
+          <dt>@L["Pictures"]</dt><dd id="mn-portal-pictures-@a.Id">@PicturesText(a)</dd>
         </dl>
 
         @if (_test is { } t && t.Id == a.Id)
@@ -118,6 +119,18 @@
             <div class="mn-row-actions">
               <button type="button" id="mn-portal-enable-confirm" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => EnableAsync(a)" disabled="@(Busy || !_agree)">@L["Switch on"]</button>
               <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _enabling = null">@L["Cancel"]</button>
+            </div>
+          </div>
+        }
+
+        @if (_copying == a.Id)
+        {
+          <div class="mn-card" id="mn-portal-copy-agreement">
+            <p class="mud-typography mud-typography-body2" dir="auto">@_copyAgreementText</p>
+            <label class="mn-inline"><input id="mn-portal-copy-agree" type="checkbox" @bind="_copyAgree" /> @L["I confirm this agreement"]</label>
+            <div class="mn-row-actions">
+              <button type="button" id="mn-portal-copy-confirm" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => SetCopyAsync(a, true)" disabled="@(Busy || !_copyAgree)">@L["Copy the pictures"]</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _copying = null">@L["Cancel"]</button>
             </div>
           </div>
         }
@@ -138,6 +151,14 @@
             else
             {
               <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" data-action="enable" @onclick="() => StartEnableAsync(a)" disabled="@Busy">@L["Switch on"]</button>
+              @if (a.CopyPictures)
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" data-action="copy-off" @onclick="() => SetCopyAsync(a, false)" disabled="@Busy">@L["Stop copying pictures"]</button>
+              }
+              else
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" data-action="copy-on" @onclick="() => StartCopyAsync(a)" disabled="@Busy">@L["Copy the pictures"]</button>
+              }
               @if (_deleting != a.Id)
               {
                 <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" data-action="delete" @onclick="() => _deleting = a.Id" disabled="@Busy">@L["Delete"]</button>
@@ -170,6 +191,9 @@
   private bool _agree;
   private string _agreementText = "";
   private TestOutcome? _test;
+  private int? _copying;
+  private bool _copyAgree;
+  private string _copyAgreementText = "";
 
   private static bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
   private static string Language => Arabic ? "ar" : "en";
@@ -243,6 +267,31 @@
     });
   }
 
+  private async Task StartCopyAsync(PortalAgencyDto a)
+  {
+    _copyAgree = false;
+    if (a.CopyAgreementCurrent)
+    {
+      await SetCopyAsync(a, true);
+      return;
+    }
+    await RunAsync(async () =>
+    {
+      _copyAgreementText = (await Api.GetPortalCopyAgreementAsync(Language)).Text;
+      _copying = a.Id;
+    });
+  }
+
+  private async Task SetCopyAsync(PortalAgencyDto a, bool copy)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.SetPortalAgencyCopyPicturesAsync(a.Id, new PortalAgencyCopyPictures { Version = a.Version, CopyPictures = copy, AcceptCopyAgreement = _copyAgree });
+      _copying = null;
+      await MudTail.ToastAsync(copy ? L["Pictures are copied once the agency is switched on."] : L["Copying is off. The copies are deleted and the listings show the agency's own pictures."], "success");
+    }, then: LoadAsync);
+  }
+
   private async Task EnableAsync(PortalAgencyDto a)
   {
     await RunAsync(async () =>
@@ -277,6 +326,12 @@
   private static string HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Authority : "";
 
   private static string Stamp(DateTimeOffset? at) => at is { } t ? t.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : "–";
+
+  private string PicturesText(PortalAgencyDto a) =>
+      a.CopyCleanupPending ? L["Deleting the copies"]
+    : !a.CopyPictures ? L["From the agency's own server"]
+    : a.PicturesAt is null ? L["Copied to the portal, no pass yet"]
+    : L["Copied to the portal. Last pass: {0} copied, {1} failed, {2} skipped", a.PicturesCopied, a.PicturesFailed, a.PicturesSkipped];
 
   private string StateText(PortalAgencyDto a) =>
       a.Deleted ? L["Deleted"]

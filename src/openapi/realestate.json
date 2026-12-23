@@ -1049,6 +1049,35 @@
         }
       }
     },
+    "/api/realestate/portal/agreement/copies": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "RealEstate_GetPortalCopyAgreement",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgreementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/portal/agencies": {
       "get": {
         "tags": [
@@ -1241,6 +1270,49 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PortalAgencyEnabled"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAgencyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/portal/agencies/{id}/copy-pictures": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "Turn the portal's own copies of an agency's photos on (needs the copy agreement; only while the agency is switched off) or off (the copies are deleted and the listings show the agency's pictures again).",
+        "operationId": "RealEstate_SetPortalAgencyCopyPictures",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAgencyCopyPictures"
               }
             }
           },
@@ -3520,6 +3592,26 @@
           }
         }
       },
+      "PortalAgencyCopyPictures": {
+        "required": [
+          "version",
+          "copyPictures",
+          "acceptCopyAgreement"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copyPictures": {
+            "type": "boolean"
+          },
+          "acceptCopyAgreement": {
+            "type": "boolean"
+          }
+        }
+      },
       "PortalAgencyDto": {
         "required": [
           "id",
@@ -3554,7 +3646,14 @@
           "backoffUntil",
           "listings",
           "takenDown",
-          "version"
+          "version",
+          "copyPictures",
+          "copyAgreementCurrent",
+          "copyCleanupPending",
+          "picturesAt",
+          "picturesCopied",
+          "picturesFailed",
+          "picturesSkipped"
         ],
         "type": "object",
         "properties": {
@@ -3705,6 +3804,34 @@
             "format": "int32"
           },
           "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copyPictures": {
+            "type": "boolean"
+          },
+          "copyAgreementCurrent": {
+            "type": "boolean"
+          },
+          "copyCleanupPending": {
+            "type": "boolean"
+          },
+          "picturesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "picturesCopied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "picturesFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "picturesSkipped": {
             "type": "integer",
             "format": "int32"
           }

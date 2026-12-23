@@ -412,9 +412,53 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
         Touch(now);
     }
 
+    private readonly List<string> _orphanedCopies = [];
+
+    /// <summary>
+    /// The Storage files of copies this listing no longer has (the source dropped or changed the picture), once: the caller deletes them when no other
+    /// listing uses them. Only copies the portal made are named here, never a file a person picked.
+    /// </summary>
+    public IReadOnlyList<string> TakeOrphanedCopies()
+    {
+        var taken = _orphanedCopies.ToArray();
+        _orphanedCopies.Clear();
+        return taken;
+    }
+
+    /// <summary>The photos still hotlinked that a copy run may take, in order.</summary>
+    public IEnumerable<ListingMedia> PicturesToCopy => _media.Where(m => m.NeedsCopy);
+
+    /// <summary>The picture is now a copy in Storage.</summary>
+    public void PictureCopied(ListingMedia picture, string publicUrl, string assetId, string hash, DateTimeOffset now)
+    {
+        if (!_media.Contains(picture)) throw new DomainException("That picture is not part of this listing.");
+        picture.BecameCopy(publicUrl, assetId, hash);
+        Touch(now);
+    }
+
+    public void PictureCopyFailed(ListingMedia picture, bool final = false)
+    {
+        if (!_media.Contains(picture)) throw new DomainException("That picture is not part of this listing.");
+        picture.CopyFailed(final);
+    }
+
+    /// <summary>Every copy goes back to the agency's address; returns the Storage files that were held (no longer by this listing).</summary>
+    public IReadOnlyList<string> WithdrawCopies(DateTimeOffset now)
+    {
+        var assets = new List<string>();
+        foreach (var picture in _media.Where(m => m.IsCopy))
+        {
+            if (picture.AssetId is { } asset) assets.Add(asset);
+            picture.BackToHotlink();
+        }
+        if (assets.Count > 0) Touch(now);
+        return assets;
+    }
+
     private void ReplaceMedia(IReadOnlyList<MediaInput> items)
     {
         var next = new List<ListingMedia>();
+        var before = _media.ToList();
         foreach (var item in items)
         {
             if (!Enum.IsDefined(item.Kind)) throw new DomainException("Choose a kind of media.");
@@ -422,8 +466,12 @@ public sealed partial class Listing : AggregateRoot<int>, ITenantOwned
             if (!IsPublicAddress(url)) throw new DomainException("A media address is an https address, or one of the site's own starting with one slash.");
             var asset = Bounded(item.AssetId, AssetIdMaxLength, "file id");
             var caption = Bounded(item.Caption, CaptionMaxLength, "caption");
-            next.Add(new ListingMedia(item.Kind, url, asset, caption, next.Count));
+            // The same source picture as before keeps its copy (or its failed tries): an unchanged entry of an updated record is not copied again.
+            var same = asset is null ? before.FirstOrDefault(m => m.Kind == item.Kind && (m.SourceUrl ?? m.Url) == url) : null;
+            if (same is not null) before.Remove(same);
+            next.Add(same is null ? new ListingMedia(item.Kind, url, asset, caption, next.Count) : same.Carried(caption, next.Count));
         }
+        _orphanedCopies.AddRange(before.Where(m => m.IsCopy && m.AssetId is not null).Select(m => m.AssetId!));
         if (next.Count(m => m.Kind == MediaKind.Photo) > MaxPhotos) throw new DomainException($"A listing has at most {MaxPhotos} photos.");
         foreach (var kind in new[] { MediaKind.FloorPlan, MediaKind.Brochure, MediaKind.Tour360 })
             if (next.Count(m => m.Kind == kind) > MaxOtherMedia) throw new DomainException($"A listing has at most {MaxOtherMedia} files of kind {kind}.");

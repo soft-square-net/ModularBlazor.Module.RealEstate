@@ -13,7 +13,8 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Portal;
 public sealed record PortalAgencyDto(int Id, string Slug, string NameAr, string NameEn, string? Phone, string? Website, string BaseUrl, string? RemoteTenant,
     string? TokenUrl, string? ClientId, bool HasSecret, string? Scope, string ListAgentUserId, string DefaultCurrency, int IntervalMinutes, bool Enabled, bool TakeDownPending,
     string? AgreementVersion, string? AgreementBy, DateTimeOffset? AgreementAt, bool AgreementCurrent, string? Problem, bool Deleted,
-    DateTimeOffset? LastRunAt, int Created, int Updated, int Skipped, int Expired, string? LastError, DateTimeOffset? BackoffUntil, int Listings, int TakenDown, int Version);
+    DateTimeOffset? LastRunAt, int Created, int Updated, int Skipped, int Expired, string? LastError, DateTimeOffset? BackoffUntil, int Listings, int TakenDown, int Version,
+    bool CopyPictures, bool CopyAgreementCurrent, bool CopyCleanupPending, DateTimeOffset? PicturesAt, int PicturesCopied, int PicturesFailed, int PicturesSkipped);
 
 /// <summary>What a page sends to create or change an agency. <see cref="ClientSecret"/> empty keeps the saved one; a value replaces it.</summary>
 public sealed record PortalAgencyInput(string Slug, string NameAr, string NameEn, string? Phone, string? Website, string BaseUrl, string? RemoteTenant, string? TokenUrl,
@@ -35,7 +36,8 @@ internal static class PortalAgencyMapper
             a.ListAgentUserId, a.DefaultCurrency, a.IntervalMinutes, a.Enabled, a.TakeDownPending, a.AgreementVersion, a.AgreementBy, a.AgreementAt,
             a.AgreementVersion == PortalAgreement.Version, problem, a.IsDeleted,
             state?.LastRunAt, state?.LastCreated ?? 0, state?.LastUpdated ?? 0, state?.LastSkipped ?? 0, state?.LastExpired ?? 0, state?.LastError,
-            state is { } s && s.IsBackingOff(now) ? s.BackoffUntil : null, rows.Count, rows.Count(r => r.TakenDownAt is not null), a.Version);
+            state is { } s && s.IsBackingOff(now) ? s.BackoffUntil : null, rows.Count, rows.Count(r => r.TakenDownAt is not null), a.Version,
+            a.CopyPictures, a.CopyAgreementVersion == PortalAgreement.CopyVersion, a.CopyCleanupPending, state?.PicturesAt, state?.PicturesCopied ?? 0, state?.PicturesFailed ?? 0, state?.PicturesSkipped ?? 0);
     }
 }
 
@@ -197,6 +199,39 @@ public sealed class SetPortalAgencyEnabledHandler(IRepository<PortalAgency> agen
 
     private async Task<PortalAgencyDto> Dto(PortalAgency agency, string tenantId, IReadOnlyCollection<string> allowed, DateTimeOffset now, CancellationToken ct) =>
         await PortalAgencyMapper.ToDtoAsync(agency, (IReadRepository<ImportState>)states, imported, tenantId, allowed, now, ct);
+}
+
+/// <summary>
+/// Turns the copying of an agency's photos on or off (phase P5). Only while the agency is switched off. On needs the copy agreement of this version (accepted
+/// now or before); off deletes the copies, and the listings show the agency's own pictures again.
+/// </summary>
+public sealed record SetPortalAgencyCopyPicturesCommand(int Id, int Version, bool CopyPictures, bool AcceptCopyAgreement) : ICommand<Result<PortalAgencyDto>>;
+
+public sealed class SetPortalAgencyCopyPicturesHandler(IRepository<PortalAgency> agencies, IReadRepository<ImportState> states, IReadRepository<ImportedListing> imported,
+    IAccessScopes access, ITenantContext tenant, IOptionsMonitor<ImportOptions> options, TimeProvider clock) : ICommandHandler<SetPortalAgencyCopyPicturesCommand, Result<PortalAgencyDto>>
+{
+    public async ValueTask<Result<PortalAgencyDto>> Handle(SetPortalAgencyCopyPicturesCommand command, CancellationToken ct)
+    {
+        var tenantId = tenant.Tenant?.Id;
+        if (string.IsNullOrEmpty(tenantId)) return Result<PortalAgencyDto>.Forbidden();
+        var agency = await agencies.FirstOrDefaultAsync(new PortalAgencyByIdSpec(command.Id), ct);
+        if (agency is null) return Result<PortalAgencyDto>.NotFound($"Agency {command.Id} was not found.");
+        if (agency.Version != command.Version) return Result<PortalAgencyDto>.Conflict($"Agency {command.Id} changed; reload it and try again.");
+        var now = clock.GetUtcNow();
+
+        string? by = null;
+        if (command.CopyPictures && !agency.CopyPictures && agency.CopyAgreementVersion != PortalAgreement.CopyVersion)
+        {
+            if (!command.AcceptCopyAgreement) return Result<PortalAgencyDto>.Invalid(new ValidationError(nameof(command.AcceptCopyAgreement), "Accept the copy agreement first."));
+            if (access.UserId is not { Length: > 0 } me) return Result<PortalAgencyDto>.Forbidden();
+            by = me;
+        }
+        else if (command.CopyPictures && !agency.CopyPictures) by = agency.CopyAgreementBy ?? access.UserId;
+        try { agency.SetCopyPictures(command.CopyPictures, PortalAgreement.CopyVersion, by, now); }
+        catch (DomainException e) { return Result<PortalAgencyDto>.Conflict(e.Message); }
+        await agencies.UpdateAsync(agency, ct);
+        return await PortalAgencyMapper.ToDtoAsync(agency, states, imported, tenantId, options.CurrentValue.AllowedHosts, now, ct);
+    }
 }
 
 /// <summary>Deletes an agency that is switched off: it is hidden and never read; its listings stay taken down. It can be restored.</summary>

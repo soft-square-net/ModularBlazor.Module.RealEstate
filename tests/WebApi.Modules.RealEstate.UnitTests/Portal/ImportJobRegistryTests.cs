@@ -48,12 +48,15 @@ public sealed class ImportJobRegistryTests
         var agencies = Substitute.For<IRepository<PortalAgency>>();
         agencies.ListAsync(Arg.Is<ISpecification<PortalAgency>>(s => s is EnabledPortalAgenciesSpec), Arg.Any<CancellationToken>()).Returns(enabled.ToList());
         agencies.ListAsync(Arg.Is<ISpecification<PortalAgency>>(s => s is TakeDownPendingPortalAgenciesSpec), Arg.Any<CancellationToken>()).Returns(pending.ToList());
+        agencies.ListAsync(Arg.Is<ISpecification<PortalAgency>>(s => s is CopyCleanupPendingPortalAgenciesSpec), Arg.Any<CancellationToken>()).Returns(new List<PortalAgency>());
         var rows = Substitute.For<IRepository<ImportedListing>>();
         rows.ListAsync(Arg.Any<ISpecification<ImportedListing>>(), Arg.Any<CancellationToken>()).Returns(new List<ImportedListing>());
         var clock = new TestClock(Now);
         var runner = new ImportRunner(Substitute.For<IRepository<Listing>>(), rows, Substitute.For<IRepository<ImportState>>(), Substitute.For<IIntegrationEvents>(), clock, NullLogger<ImportRunner>.Instance);
         var services = new ServiceCollection()
             .AddSingleton(Substitute.For<ITenantScopeInitializer>()).AddSingleton(runner).AddSingleton(agencies).AddSingleton<TimeProvider>(clock)
+            .AddSingleton(new PictureCopier(Substitute.For<IRepository<Listing>>(), Substitute.For<IRepository<ImportState>>(), Substitute.For<IPictureFetcher>(),
+                Substitute.For<IIntegrationEvents>(), Substitute.For<IOptionsMonitor<ImportOptions>>(), clock, NullLogger<PictureCopier>.Instance))
             .AddSingleton<ISecretProtector>(_protector).BuildServiceProvider();
         var factory = Substitute.For<IResoSourceFactory>();
         factory.Create(Arg.Any<string>(), Arg.Any<ImportSourceOptions>()).Returns(_ => new EmptySource());

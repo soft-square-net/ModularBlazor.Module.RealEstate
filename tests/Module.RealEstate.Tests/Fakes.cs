@@ -184,6 +184,8 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/realestate/import/sources" ? Json(ImportJson)
             : path.StartsWith("/api/realestate/portal/agencies?", StringComparison.Ordinal) && request.Method == HttpMethod.Get ? Json(AgenciesJson)
             : path == "/api/realestate/portal/agencies/2/test" ? Json("{ \"ok\": false, \"message\": \"The source answered HTTP 401.\", \"sampleKey\": null }")
+            : path.StartsWith("/api/realestate/portal/agreement/copies", StringComparison.Ordinal) ? Json("{ \"version\": \"2026-12-copy-1\", \"language\": \"en\", \"text\": \"I confirm that the portal may keep copies.\" }")
+            : path.StartsWith("/api/realestate/portal/agencies/", StringComparison.Ordinal) && path.EndsWith("/copy-pictures", StringComparison.Ordinal) ? Json(AgenciesJson.Trim('[', ']').Split("},\n", 2)[0] + "}")
             : path.StartsWith("/api/realestate/portal/agreement", StringComparison.Ordinal) ? Json("{ \"version\": \"2026-12-1\", \"language\": \"en\", \"text\": \"I confirm that this agency allowed the portal.\" }")
             : path.StartsWith("/api/realestate/portal/agencies/", StringComparison.Ordinal) && path.EndsWith("/enabled", StringComparison.Ordinal) ? Json(AgenciesJson.Trim('[', ']').Split("},\n", 2)[0] + "}")
             : path == "/api/realestate/locations" ? Json(Places)

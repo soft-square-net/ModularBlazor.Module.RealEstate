@@ -192,6 +192,18 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .IsConcurrencyToken()
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("PicturesAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("PicturesCopied")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PicturesFailed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PicturesSkipped")
+                        .HasColumnType("int");
+
                     b.Property<string>("SourceName")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -629,6 +641,13 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("ContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("CopyTries")
+                        .HasColumnType("int");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
@@ -638,12 +657,18 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ContentHash");
 
                     b.HasIndex("ListingId", "SortOrder");
 
@@ -851,6 +876,23 @@ namespace soft.square.net.WebApi.Modules.RealEstate.Infrastructure.Data.Migratio
                     b.Property<string>("ClientId")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset?>("CopyAgreementAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CopyAgreementBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("CopyAgreementVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("CopyCleanupPending")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("CopyPictures")
+                        .HasColumnType("bit");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");

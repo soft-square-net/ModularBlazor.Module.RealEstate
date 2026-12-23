@@ -54,11 +54,13 @@ public sealed class RealEstateRoutes : ICarterModule
         var portal = app.MapGroup("/portal").WithTags("Portal").AddEndpointFilter<RealEstateProblemsFilter>();
 
         Portal.GetAgreement.Map(portal);
+        Portal.GetCopyAgreement.Map(portal);
         Portal.ListAgencies.Map(portal);
         Portal.GetAgency.Map(portal);
         Portal.CreateAgency.Map(portal);
         Portal.UpdateAgency.Map(portal);
         Portal.SetAgencyEnabled.Map(portal);
+        Portal.SetAgencyCopyPictures.Map(portal);
         Portal.TestAgency.Map(portal);
         Portal.DeleteAgency.Map(portal);
         Portal.RestoreAgency.Map(portal);
