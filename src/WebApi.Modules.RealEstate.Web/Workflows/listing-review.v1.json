@@ -1,5 +1,5 @@
 {
-  "definitionId": "listing-review",
+  "definitionId": "realestate-listing-review",
   "version": 1,
   "name": "Listing review",
   "root": {
@@ -402,6 +402,22 @@
           },
           "displayText": "Finish: withdrawn"
         }
+      },
+      {
+        "type": "Elsa.Finish",
+        "version": 1,
+        "id": "restarted-end",
+        "nodeId": "flow:restarted-end",
+        "name": "restarted-end",
+        "metadata": {
+          "designer": {
+            "position": {
+              "x": 540,
+              "y": -120
+            }
+          },
+          "displayText": "Finish: edited, the module starts a new review"
+        }
       }
     ],
     "connections": [
@@ -541,7 +557,7 @@
           "port": "Done"
         },
         "target": {
-          "activity": "ask",
+          "activity": "restarted-end",
           "port": "In"
         }
       }

@@ -25,8 +25,8 @@ public static class ReviewWorkflow
     public const string Return = "return";
     public const string Reject = "reject";
 
-    /// <summary>The workflow a new submission starts: the id in <c>Workflows/listing-review.v1.json</c>.</summary>
-    public const string Definition = "listing-review";
+    /// <summary>The workflow a new submission starts: the id in <c>Workflows/listing-review.v1.json</c> (a module's default workflow ids start with its id).</summary>
+    public const string Definition = "realestate-listing-review";
 
     public static readonly string[] Happenings = [Submitted, Resubmitted, Withdrawn];
     public static readonly string[] Decisions = [Publish, Schedule, Return, Reject];
