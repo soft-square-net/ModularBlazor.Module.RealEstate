@@ -1,7 +1,9 @@
 @page "/realestate/leads"
 @inherits RealEstatePageBase
 @using Microsoft.JSInterop
+@using soft.square.net.ModularBlazor.Abstractions.Users
 @inject IJSRuntime Js
+@inject IUserNameService Names
 
 @*
   The agency's inbox of visitor enquiries (GET /api/realestate/leads, needs realestate.leads): a page at a time, narrowed by
@@ -37,6 +39,16 @@
           </select>
         </div>
       </div>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-lead-filter-assigned">@L["Assigned to"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-lead-filter-assigned" class="mud-input-slot" @bind="_filterAssigned">
+            <option value="">@L["All"]</option>
+            <option value="me">@L["Mine"]</option>
+            <option value="none">@L["Unassigned"]</option>
+          </select>
+        </div>
+      </div>
       <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
       <button type="button" id="mn-copy-csv" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CopyCsvAsync" disabled="@Busy">@L["Copy CSV"]</button>
       <button type="button" id="mn-purge" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="PurgeAsync" disabled="@Busy">@L["Delete expired"]</button>
@@ -68,6 +80,11 @@
           <dd id="mn-lead-forward">@ForwardText(_lead)</dd>
         }
         <dt>@L["Listing"]</dt><dd>#@_lead.ListingId</dd>
+        @if (_lead.SourceName is null)
+        {
+          <dt>@L["Assigned to"]</dt>
+          <dd id="mn-lead-assignee" dir="auto">@AssigneeText(_lead.AssignedUserId)@(_lead.AssignedAt is null ? "" : " ")<bdi dir="ltr" class="mn-muted mn-nowrap">@(_lead.AssignedAt is null ? "" : "(" + When(_lead.AssignedAt.Value) + ")")</bdi></dd>
+        }
         <dt>@L["Received"]</dt><dd>@When(_lead.CreatedAt)</dd>
         <dt>@L["Kept until"]</dt><dd>@When(_lead.ExpiresAt)</dd>
         <dt>@L["Consent given"]</dt><dd dir="auto">@_lead.ConsentText <bdi dir="ltr" class="mn-muted mn-nowrap">(@When(_lead.ConsentAt))</bdi></dd>
@@ -90,6 +107,23 @@
             <textarea id="mn-lead-note" class="mud-input-slot" dir="auto" rows="3" maxlength="1000" @bind="_note"></textarea>
           </div>
         </div>
+        @if (_lead.SourceName is null)
+        {
+          <div id="mn-lead-assign" class="mn-form">
+            <UserField Label="@L["Assign to"]" @bind-Value="_assignTo" />
+            <div class="mn-row-actions">
+              <button type="button" id="mn-lead-assign-save" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="AssignAsync" disabled="@(Busy || string.IsNullOrEmpty(_assignTo) || _assignTo == _lead.AssignedUserId)">@L["Assign"]</button>
+              @if (_lead.AssignedUserId is null)
+              {
+                <button type="button" id="mn-lead-take" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="TakeAsync" disabled="@Busy">@L["Take it"]</button>
+              }
+              else
+              {
+                <button type="button" id="mn-lead-unassign" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="UnassignAsync" disabled="@Busy">@L["Take it back"]</button>
+              }
+            </div>
+          </div>
+        }
         <div class="mn-row-actions">
           <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _lead = null">@L["Close"]</button>
@@ -162,6 +196,7 @@
     new { key = "name", title = L["Name"].Value },
     new { key = "contact", title = L["Contact"].Value },
     new { key = "listing", title = L["Listing"].Value, width = "100px" },
+    new { key = "assignee", title = L["Assigned to"].Value, width = "160px" },
     new { key = "status", title = L["Status"].Value, width = "130px" },
     new { key = "received", title = L["Received"].Value, width = "170px" },
   ];
@@ -171,6 +206,10 @@
   private int _total;
   private string _search = "";
   private string _filterStatus = "";
+  private string _filterAssigned = "";
+  private string? _assigned;
+  private string? _assignTo;
+  private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
   private string? _text;
   private int? _statusFilter;
   private LeadDto? _lead;
@@ -191,8 +230,9 @@
   {
     await RunAsync(async () =>
     {
-      var result = await Api.ListLeadsAsync(_page, PageSize, _statusFilter, text: _text);
+      var result = await Api.ListLeadsAsync(_page, PageSize, _statusFilter, text: _text, assigned: _assigned);
       _total = result.Total;
+      await ResolveNamesAsync(result.Items.Select(i => i.AssignedUserId));
       if (_table is not null) await _table.SetDataAsync(result.Items.Select(ToRow).ToList());
     });
   }
@@ -203,6 +243,7 @@
     name = l.Name,
     contact = l.ErasedAt is not null ? L["Erased (with the agency)"].Value : string.Join(" · ", new[] { l.Phone, l.Email }.Where(c => !string.IsNullOrEmpty(c)).Select(c => "\u2066" + c + "\u2069")),
     listing = "#" + l.ListingId,
+    assignee = l.SourceName is not null ? "" : AssigneeText(l.AssignedUserId),
     status = StatusText(l.Status),
     received = When(l.CreatedAt),
   };
@@ -217,6 +258,7 @@
   {
     _text = string.IsNullOrWhiteSpace(_search) ? null : _search.Trim();
     _statusFilter = int.TryParse(_filterStatus, out var s) ? s : null;
+    _assigned = string.IsNullOrEmpty(_filterAssigned) ? null : _filterAssigned;
     _page = 1;
     await LoadAsync();
   }
@@ -229,8 +271,47 @@
       _lead = await Api.GetLeadAsync(leadId);
       _status = _lead.Status;
       _note = _lead.Note;
+      _assignTo = _lead.AssignedUserId;
+      await ResolveNamesAsync([_lead.AssignedUserId]);
       _confirmErase = false;
     });
+  }
+
+  // The names of the people on this page's rows and of the open lead's assignee, in one call (a reload must not forget the open lead's).
+  private async Task ResolveNamesAsync(IEnumerable<string?> ids) =>
+      _names = await Names.ResolveAsync(ids.Concat([_lead?.AssignedUserId]));
+
+  private string AssigneeText(string? userId) =>
+      string.IsNullOrEmpty(userId) ? L["Nobody yet"].Value : _names.TryGetValue(userId, out var name) ? name : L["Unknown user"].Value;
+
+  private async Task AssignAsync() => await ChangeAssigneeAsync(_assignTo, L["The lead is assigned."].Value);
+
+  private async Task UnassignAsync() => await ChangeAssigneeAsync(null, L["The lead is back with nobody."].Value);
+
+  private async Task ChangeAssigneeAsync(string? userId, string done)
+  {
+    if (_lead is null) return;
+    var lead = _lead;
+    await RunAsync(async () =>
+    {
+      _lead = await Api.AssignLeadAsync(lead.Id, new LeadAssignmentBody { Version = lead.Version, UserId = userId });
+      _assignTo = _lead.AssignedUserId;
+      await ResolveNamesAsync([_lead.AssignedUserId]);
+      await MudTail.ToastAsync(done, "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task TakeAsync()
+  {
+    if (_lead is null) return;
+    var lead = _lead;
+    await RunAsync(async () =>
+    {
+      _lead = await Api.TakeLeadAsync(lead.Id, lead.Version);
+      _assignTo = _lead.AssignedUserId;
+      await ResolveNamesAsync([_lead.AssignedUserId]);
+      await MudTail.ToastAsync(L["The lead is yours."], "success");
+    }, then: LoadAsync);
   }
 
   private async Task SaveAsync()
@@ -268,7 +349,7 @@
   private async Task CopyCsvAsync() =>
     await RunAsync(async () =>
     {
-      var csv = await Api.ExportLeadsAsync(_statusFilter);
+      var csv = await Api.ExportLeadsAsync(_statusFilter, assigned: _assigned);
       await Js.InvokeVoidAsync("navigator.clipboard.writeText", csv);
       await MudTail.ToastAsync(L["The CSV is on your clipboard."], "success");
     });

@@ -41,6 +41,55 @@ public sealed class LeadsPageTests : RealEstateTestContext
         cut.FindAll(".mn-facts dd")[1].QuerySelector("bdi")!.GetAttribute("dir").ShouldBe("ltr"); // a phone number
     }
 
+    [Fact]
+    public void A_lead_nobody_has_yet_can_be_taken_and_then_names_its_assignee()
+    {
+        var cut = Opened();
+
+        cut.Find("#mn-lead-assignee").TextContent.ShouldContain("Nobody yet");
+        cut.FindAll("#mn-lead-unassign").ShouldBeEmpty();
+        cut.Find("#mn-lead-assign-save").HasAttribute("disabled").ShouldBeTrue(); // nobody picked yet
+        cut.Find("#mn-lead-take").Click();
+
+        cut.WaitForAssertion(() => cut.Find("#mn-lead-assignee").TextContent.ShouldContain("Mona Agent"));
+        Api.Calls.ShouldContain(("POST", "/api/realestate/leads/5/take?version=0"));
+        cut.FindAll("#mn-lead-take").ShouldBeEmpty();
+        cut.Find("#mn-lead-unassign").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_inbox_can_be_narrowed_to_the_leads_assigned_to_me_or_to_nobody()
+    {
+        var cut = Loaded();
+
+        cut.Find("#mn-lead-filter-assigned").Change("me");
+        cut.Find("form.mn-actions").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/realestate/leads?page=1&pageSize=20&assigned=me")));
+        cut.Find("#mn-lead-filter-assigned").Change("none");
+        cut.Find("form.mn-actions").Submit();
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/realestate/leads?page=1&pageSize=20&assigned=none")));
+    }
+
+    [Fact]
+    public void A_lead_passed_on_to_an_agency_has_no_assignment_to_make()
+    {
+        var cut = Opened("6");
+
+        cut.FindAll("#mn-lead-assign").ShouldBeEmpty();
+        cut.FindAll("#mn-lead-assignee").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_assignment_texts_are_arabic_in_arabic() => InCulture("ar", () =>
+    {
+        var cut = Opened();
+
+        cut.Find("#mn-lead-assignee").TextContent.ShouldContain("لا أحد بعد");
+        cut.Find("#mn-lead-take").TextContent.Trim().ShouldBe("أخذه");
+        cut.Find("#mn-lead-filter-assigned option[value=none]").TextContent.Trim().ShouldBe("بلا مسؤول");
+    });
+
     private IRenderedComponent<Leads> Opened(string id)
     {
         var cut = Loaded();

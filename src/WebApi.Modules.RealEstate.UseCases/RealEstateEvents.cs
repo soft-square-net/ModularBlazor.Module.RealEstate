@@ -26,6 +26,9 @@ public static class RealEstateEvents
     /// <summary>Published when a visitor's enquiry is stored. The data holds ids only: never the visitor's name, phone, email or message.</summary>
     public const string LeadReceived = "realestate.lead-received.v1";
 
+    /// <summary>Published when a lead is handed to a user or taken back. Ids only: no name, no contact detail.</summary>
+    public const string LeadAssigned = "realestate.lead-assigned.v1";
+
     /// <summary>What a lead event is about: <c>lead:{id}</c>.</summary>
     public static string LeadSubject(int id) => $"lead:{id.ToString(CultureInfo.InvariantCulture)}";
 
@@ -51,6 +54,9 @@ public static class RealEstateEvents
 /// <summary>The data of <see cref="RealEstateEvents.ListingChanged"/>.</summary>
 /// <summary>The data of <see cref="RealEstateEvents.LeadReceived"/>: ids only, so a subscriber (a notification, an email) reads the lead through the API if it may.</summary>
 public sealed record LeadReceived(int LeadId, int ListingId, string AgentKey);
+
+/// <summary>The data of <see cref="RealEstateEvents.LeadAssigned"/>: <see cref="AssignedUserId"/> is null when the lead was taken back.</summary>
+public sealed record LeadAssigned(int LeadId, int ListingId, string? AssignedUserId, string? PreviousUserId);
 
 public sealed record ListingChanged(int Id, int Version, string Title);
 

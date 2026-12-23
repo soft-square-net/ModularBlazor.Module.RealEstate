@@ -4,6 +4,7 @@ using Microsoft.Extensions.Localization;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.ModularBlazor.Abstractions.Users;
 using soft.square.net.Share.All.Localization;
 
 namespace soft.square.net.Module.RealEstate.Tests;
@@ -25,8 +26,17 @@ public abstract class RealEstateTestContext : BunitContext
         Services.AddSingleton(factory);
         Services.AddScoped<MudTailRuntime>();
         Services.AddSingleton(Dialogs);
+        // The host's people services (names of user ids, the user field's search): two people the fake knows.
+        Services.AddSingleton<IUserNameService>(new FakeUserNames());
+        var people = Substitute.For<IUserSearchService>();
+        people.ResolveAsync(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>())
+            .Returns(call => (IReadOnlyDictionary<string, UserItem>)call.Arg<IEnumerable<string?>>().OfType<string>().Where(FakeUserNames.People.ContainsKey).Distinct()
+                .ToDictionary(id => id, id => new UserItem(id, FakeUserNames.People[id])));
+        people.SearchAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new UserSearchResult([], false, false));
+        Services.AddSingleton(people);
         JSInterop.Mode = JSRuntimeMode.Loose;
         ComponentFactories.AddStub<PageHeader>();
+        ComponentFactories.AddStub<UserField>(); // the host's user picker: its own tests are the platform's
     }
 
     /// <summary>Runs <paramref name="test"/> with the UI in <paramref name="culture"/>, as a user who chose that language.</summary>
@@ -43,6 +53,15 @@ public abstract class RealEstateTestContext : BunitContext
             CultureInfo.CurrentUICulture = before;
         }
     }
+}
+
+/// <summary>The host's names of user ids, for two people.</summary>
+public sealed class FakeUserNames : IUserNameService
+{
+    public static readonly IReadOnlyDictionary<string, string> People = new Dictionary<string, string> { ["user-1"] = "Mona Agent", ["user-2"] = "Omar Agent" };
+
+    public Task<IReadOnlyDictionary<string, string>> ResolveAsync(IEnumerable<string?> userIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(userIds.OfType<string>().Where(People.ContainsKey).Distinct().ToDictionary(id => id, id => People[id]));
 }
 
 /// <summary>The module's API: two listings, answered from memory; every call is recorded.</summary>
@@ -162,6 +181,7 @@ public sealed class FakeApi : HttpMessageHandler
             ? Json(Listings)
             : path.StartsWith("/api/realestate/leads?", StringComparison.Ordinal) ? Json("{ \"items\": [" + LeadJson + "], \"page\": 1, \"pageSize\": 20, \"total\": 1 }")
             : path == "/api/realestate/leads/5" && request.Method == HttpMethod.Get ? Json(LeadJson)
+            : (path == "/api/realestate/leads/5/take?version=0" || path == "/api/realestate/leads/5/assign") && request.Method == HttpMethod.Post ? Json(LeadJson.Replace("\"note\": null,", "\"note\": null, \"assignedUserId\": \"user-1\", \"assignedBy\": \"boss-1\", \"assignedAt\": \"2026-12-24T09:00:00Z\",").Replace("\"version\": 0", "\"version\": 1"))
             : path == "/api/realestate/leads/6" && request.Method == HttpMethod.Get ? Json(ForwardedLeadJson)
             : path == "/api/realestate/leads/7" && request.Method == HttpMethod.Get ? Json(FailedLeadJson)
             : path == "/api/realestate/leads/7/forward?version=3" && request.Method == HttpMethod.Post ? Json(FailedLeadJson.Replace("\"forwardStatus\": 3", "\"forwardStatus\": 1").Replace("\"forwardAttempts\": 1", "\"forwardAttempts\": 0").Replace("\"forwardError\": \"The agency no longer lists this property.\"", "\"forwardError\": null").Replace("\"version\": 3", "\"version\": 4"))

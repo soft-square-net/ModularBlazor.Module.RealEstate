@@ -6,11 +6,12 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 public sealed record LeadDto(
     int Id, int ListingId, string AgentKey, LeadStatus Status, string Name, string? Phone, string? Email, string? Message,
     string ConsentText, string Language, DateTimeOffset ConsentAt, string? Note, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset ExpiresAt, int Version,
-    string? SourceName = null, LeadForwardStatus ForwardStatus = LeadForwardStatus.None, int ForwardAttempts = 0, DateTimeOffset? ForwardedAt = null, string? ForwardError = null, DateTimeOffset? ErasedAt = null)
+    string? SourceName = null, LeadForwardStatus ForwardStatus = LeadForwardStatus.None, int ForwardAttempts = 0, DateTimeOffset? ForwardedAt = null, string? ForwardError = null, DateTimeOffset? ErasedAt = null,
+    string? AssignedUserId = null, string? AssignedBy = null, DateTimeOffset? AssignedAt = null)
 {
     public static LeadDto From(Lead l) =>
         new(l.Id, l.ListingId, l.AgentKey, l.Status, l.Name, l.Phone, l.Email, l.Message, l.ConsentText, l.Language, l.ConsentAt, l.Note, l.CreatedAt, l.UpdatedAt, l.ExpiresAt, l.Version,
-            l.SourceName, l.ForwardStatus, l.ForwardAttempts, l.ForwardedAt, l.ForwardError, l.ErasedAt);
+            l.SourceName, l.ForwardStatus, l.ForwardAttempts, l.ForwardedAt, l.ForwardError, l.ErasedAt, l.AssignedUserId, l.AssignedBy, l.AssignedAt);
 }
 
 /// <summary>One page of leads and the total across all pages.</summary>

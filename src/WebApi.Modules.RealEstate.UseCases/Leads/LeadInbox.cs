@@ -10,13 +10,15 @@ namespace soft.square.net.WebApi.Modules.RealEstate.UseCases.Leads;
 /// <summary>One page of the agency's leads, newest first, narrowed by status, listing or text (name, email, phone).</summary>
 public sealed record ListLeadsQuery(LeadFilter Filter, int Page = 1, int PageSize = 20) : IQuery<Result<LeadPage>>;
 
-public sealed class ListLeadsHandler(IReadRepository<Lead> leads, IOptions<RealEstateOptions> options) : IQueryHandler<ListLeadsQuery, Result<LeadPage>>
+public sealed class ListLeadsHandler(IReadRepository<Lead> leads, IOptions<RealEstateOptions> options, IAccessScopes access) : IQueryHandler<ListLeadsQuery, Result<LeadPage>>
 {
     public async ValueTask<Result<LeadPage>> Handle(ListLeadsQuery query, CancellationToken ct)
     {
         var paging = ListingResults.CheckPage(query.Page, query.PageSize, options.Value.MaxPageSize);
         if (!paging.IsSuccess) return paging.As<LeadPage>();
-        var filter = query.Filter with { Text = query.Filter.Text is null ? null : ArabicDigits.Normalize(query.Filter.Text) };
+        var assigned = LeadAssignment.ResolveFilter(query.Filter.Assigned, access, out var assignedTo);
+        if (!assigned.IsSuccess) return assigned.As<LeadPage>();
+        var filter = query.Filter with { Text = query.Filter.Text is null ? null : ArabicDigits.Normalize(query.Filter.Text), Assigned = assignedTo };
         var spec = new LeadsPageSpec(filter, query.Page, query.PageSize);
         var items = await leads.ListAsync(spec, ct);
         var total = await leads.CountAsync(spec, ct);
@@ -102,16 +104,18 @@ public sealed record ExportLeadsQuery(LeadFilter Filter) : IQuery<Result<string>
     public const int Max = 5000;
 }
 
-public sealed class ExportLeadsHandler(IReadRepository<Lead> leads) : IQueryHandler<ExportLeadsQuery, Result<string>>
+public sealed class ExportLeadsHandler(IReadRepository<Lead> leads, IAccessScopes access) : IQueryHandler<ExportLeadsQuery, Result<string>>
 {
     public async ValueTask<Result<string>> Handle(ExportLeadsQuery query, CancellationToken ct)
     {
-        var rows = await leads.ListAsync(new LeadsExportSpec(query.Filter, ExportLeadsQuery.Max), ct);
-        var sb = new StringBuilder("\uFEFFid,listing,status,name,phone,email,message,language,consent_at,created_at,expires_at,note\r\n");
+        var assigned = LeadAssignment.ResolveFilter(query.Filter.Assigned, access, out var assignedTo);
+        if (!assigned.IsSuccess) return assigned.As<string>();
+        var rows = await leads.ListAsync(new LeadsExportSpec(query.Filter with { Assigned = assignedTo }, ExportLeadsQuery.Max), ct);
+        var sb = new StringBuilder("\uFEFFid,listing,status,name,phone,email,message,language,consent_at,created_at,expires_at,note,assigned_user_id\r\n");
         foreach (var l in rows)
             sb.Append(string.Join(',', [
                 l.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), l.ListingId.ToString(System.Globalization.CultureInfo.InvariantCulture), l.Status.ToString(),
-                Cell(l.Name), Cell(l.Phone), Cell(l.Email), Cell(l.Message), l.Language, l.ConsentAt.ToString("O"), l.CreatedAt.ToString("O"), l.ExpiresAt.ToString("O"), Cell(l.Note)])).Append("\r\n");
+                Cell(l.Name), Cell(l.Phone), Cell(l.Email), Cell(l.Message), l.Language, l.ConsentAt.ToString("O"), l.CreatedAt.ToString("O"), l.ExpiresAt.ToString("O"), Cell(l.Note), Cell(l.AssignedUserId)])).Append("\r\n");
         return sb.ToString();
     }
 

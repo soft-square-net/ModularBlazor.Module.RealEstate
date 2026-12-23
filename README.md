@@ -313,7 +313,16 @@ see it. Leads are personal data, so the rules are strict and written down here.
 Settings: `RealEstate:LeadRetentionMonths`, `RealEstate:LeadsPerHour`, `RealEstate:ResoRequestsPerMinute`, `RealEstate:ResoRequireSignIn`, `RealEstate:PrivacyUrl` (shown with the consent text), `RealEstate:LeadForm`,
 `RealEstate:LeadPurgeIntervalHours`.
 
-Also not done: notifying the agent by email, assigning a lead to another agent, and tying leads to a portal (phase T8).
+- **Assignment** (phase A1; the plan is `docs/t9-lead-assignment-plan.md`, A2 is not built). A lead can be handed to a user of the tenant: `POST /leads/{id}/assign`
+  `{ version, userId }` (`userId` null takes it back) needs the new permission **`realestate.leads.assign`**; `POST /leads/{id}/take?version=` takes an unassigned lead for oneself and
+  needs only `realestate.leads` (a lead somebody else has is not taken from them: that is an assignment). The assignee must be a member of the tenant (the platform's names
+  directory is asked; if it does not answer the API says "try later"). The lead stores only the **user id**, who assigned and when (`assignedUserId`, `assignedBy`, `assignedAt`); the page
+  shows the name, looked up. A lead that was passed on to a portal agency cannot be assigned. Each change is published as `realestate.lead-assigned.v1` with ids only
+  (`leadId`, `listingId`, `assignedUserId`, `previousUserId`) so a notifier can send mail later. `GET /leads` and `/leads/export` take `assigned=me|none|{userId}`; the CSV has an
+  `assigned_user_id` column. The Leads page shows an "Assigned to" column and filter (All / Mine / Unassigned), and on an open lead the platform's user field with "Assign",
+  "Take it" and "Take it back". **Who sees which lead has not changed**: everyone with `realestate.leads` still sees every lead of the tenant (phase A2 would change that).
+
+Also not done: notifying the agent by email, and visibility of leads by unit or owner (A2).
 
 ## Lifecycle and promotion (phase T5a)
 

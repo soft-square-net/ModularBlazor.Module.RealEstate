@@ -736,7 +736,7 @@
         "tags": [
           "Leads"
         ],
-        "summary": "One page of enquiries, newest first; narrow by status, listing or text (name, email, phone).",
+        "summary": "One page of enquiries, newest first; narrow by status, listing, assignee (assigned=me, none or a user id) or text (name, email, phone).",
         "operationId": "RealEstate_ListLeads",
         "parameters": [
           {
@@ -778,6 +778,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "assigned",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -815,6 +822,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "assigned",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -932,6 +946,91 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/realestate/leads/{id}/assign": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Hand a lead to a member of the tenant (or take it back with a null userId). Published as realestate.lead-assigned.v1, ids only; not for a lead passed on to a portal agency.",
+        "operationId": "RealEstate_AssignLead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadAssignmentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realestate/leads/{id}/take": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Take a lead nobody has yet. Someone else's lead is not taken from them (that is an assignment).",
+        "operationId": "RealEstate_TakeLead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadDto"
+                }
+              }
+            }
           }
         }
       }
@@ -2402,6 +2501,25 @@
           }
         }
       },
+      "LeadAssignmentBody": {
+        "required": [
+          "version",
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LeadConsentDto": {
         "required": [
           "language",
@@ -2540,6 +2658,25 @@
             ]
           },
           "erasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "assignedUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assignedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assignedAt": {
             "type": [
               "null",
               "string"

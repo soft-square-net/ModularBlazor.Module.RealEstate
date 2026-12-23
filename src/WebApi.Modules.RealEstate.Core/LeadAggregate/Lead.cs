@@ -70,6 +70,15 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
     public DateTimeOffset ExpiresAt { get; private set; }
     public int Version { get; private set; }
 
+    /// <summary>
+    /// The user (a user id, never a name) this lead was handed to for follow-up. Null: nobody yet, the listing's agent (<see cref="AgentKey"/>) is the contact.
+    /// A person's id only; their name is looked up when shown.
+    /// </summary>
+    public string? AssignedUserId { get; private set; }
+    /// <summary>Who made the last assignment (a user id), and when.</summary>
+    public string? AssignedBy { get; private set; }
+    public DateTimeOffset? AssignedAt { get; private set; }
+
     /// <summary>For a lead about an agency's listing on a portal: the agency's source name (<c>agency:slug</c>). Null for the portal's own listings.</summary>
     public string? SourceName { get; private set; }
     public LeadForwardStatus ForwardStatus { get; private set; }
@@ -189,6 +198,25 @@ public sealed partial class Lead : AggregateRoot<int>, ITenantOwned
     }
 
     private static string Shorten(string text) => string.IsNullOrWhiteSpace(text) ? "unknown error" : text.Length > ForwardErrorMaxLength ? text[..ForwardErrorMaxLength] : text;
+
+    /// <summary>
+    /// Hands the lead to <paramref name="userId"/> (null: takes it back, nobody is responsible). True when something changed; handing it to whoever has it
+    /// already changes nothing and does not bump the version. A lead that was passed on to a portal agency belongs to that agency and cannot be assigned.
+    /// </summary>
+    public bool Assign(string? userId, string by, DateTimeOffset now)
+    {
+        if (SourceName is not null) throw new DomainException("This lead was passed on to the agency; it cannot be assigned here.");
+        var user = string.IsNullOrWhiteSpace(userId) ? null : userId.Trim();
+        if (user is { Length: > UserIdLength }) throw new DomainException("The user id is too long.");
+        if (string.IsNullOrWhiteSpace(by) || by.Length > UserIdLength) throw new DomainException("An assignment is made by a user.");
+        if (string.Equals(user, AssignedUserId, StringComparison.Ordinal)) return false;
+        AssignedUserId = user;
+        AssignedBy = by;
+        AssignedAt = now;
+        UpdatedAt = now;
+        Version++;
+        return true;
+    }
 
     /// <summary>Follow-up: the status and the agent's private note.</summary>
     public void Follow(LeadStatus status, string? note, DateTimeOffset now)
