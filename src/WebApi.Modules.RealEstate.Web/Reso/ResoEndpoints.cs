@@ -42,6 +42,10 @@ public static class ResoEndpoints
         reso.MapGet("/$metadata", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "$metadata", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Property", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "Property", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Lookup", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "Lookup", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/Member", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "Member", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/Office", (HttpContext http, ISender sender, CancellationToken ct) => ServeAsync(http, "Office", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/Member({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Member({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
+        reso.MapGet("/Office({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Office({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
         reso.MapGet("/Property({key})", (HttpContext http, string key, ISender sender, CancellationToken ct) => ServeAsync(http, $"Property({key})", sender, ct)).AllowAnonymous().ExcludeFromDescription();
 
         reso.MapPost("/$batch", async (HttpContext http, ISender sender, CancellationToken ct) =>
@@ -108,7 +112,9 @@ public static class ResoEndpoints
                 ["@odata.context"] = root + "/$metadata",
                 ["value"] = new JsonArray(
                     new JsonObject { ["name"] = "Property", ["kind"] = "EntitySet", ["url"] = "Property" },
-                    new JsonObject { ["name"] = "Lookup", ["kind"] = "EntitySet", ["url"] = "Lookup" })
+                    new JsonObject { ["name"] = "Lookup", ["kind"] = "EntitySet", ["url"] = "Lookup" },
+                    new JsonObject { ["name"] = "Member", ["kind"] = "EntitySet", ["url"] = "Member" },
+                    new JsonObject { ["name"] = "Office", ["kind"] = "EntitySet", ["url"] = "Office" })
             });
 
         if (path == "$metadata") return new(200, Xml, ResoMetadata.Csdl());
@@ -141,6 +147,42 @@ public static class ResoEndpoints
             if (page.NextSkip is { } skip) body["@odata.nextLink"] = NextLink(root, "Lookup", q, skip);
             body["value"] = new JsonArray([.. page.Items]);
             return Ok(body);
+        }
+
+        if (path is "Member" or "Office")
+        {
+            if (q.ContainsKey("$top") && Number("$top") is null) return ErrorReply(400, "$top must be a whole number.");
+            if (q.ContainsKey("$skip") && Number("$skip") is null) return ErrorReply(400, "$skip must be a whole number.");
+            var unsupported = q.Keys.FirstOrDefault(k => k.StartsWith('$') && k is not ("$top" or "$skip" or "$count"));
+            if (unsupported is not null) return ErrorReply(400, $"{path} does not support {unsupported}.");
+            var result = path == "Member"
+                ? await sender.Send(new GetResoMembersQuery(Number("$top"), Number("$skip"), Counted()), ct)
+                : await sender.Send(new GetResoOfficesQuery(Number("$top"), Number("$skip"), Counted()), ct);
+            if (!result.IsSuccess) return Failed(result);
+            var page = result.Value;
+            var body = new JsonObject { ["@odata.context"] = $"{root}/$metadata#{path}" };
+            if (page.Count is { } count) body["@odata.count"] = count;
+            if (page.NextSkip is { } skip) body["@odata.nextLink"] = NextLink(root, path, q, skip);
+            body["value"] = new JsonArray([.. page.Items]);
+            return Ok(body);
+        }
+
+        if ((path.StartsWith("Member(", StringComparison.Ordinal) || path.StartsWith("Office(", StringComparison.Ordinal)) && path.EndsWith(')'))
+        {
+            var set = path[..path.IndexOf('(')];
+            var text = path[(set.Length + 1)..^1].Trim('\'');
+            Ardalis.Result.Result<JsonObject> result;
+            if (q.Keys.Any(k => k.StartsWith('$'))) return ErrorReply(400, $"{set}('key') takes no system query options.");
+            if (set == "Member")
+            {
+                if (!Guid.TryParse(text, out var memberKey)) return ErrorReply(404, "There is no such Member.");
+                result = await sender.Send(new GetResoMemberQuery(memberKey), ct);
+            }
+            else result = await sender.Send(new GetResoOfficeQuery(text), ct);
+            if (!result.IsSuccess) return Failed(result);
+            var record = new JsonObject { ["@odata.context"] = $"{root}/$metadata#{set}/$entity" };
+            foreach (var (name, value) in result.Value.ToList()) { result.Value.Remove(name); record[name] = value; }
+            return Ok(record);
         }
 
         if (path.StartsWith("Property(", StringComparison.Ordinal) && path.EndsWith(')'))
@@ -204,7 +246,7 @@ public static class ResoEndpoints
         result.Status switch
         {
             Ardalis.Result.ResultStatus.Invalid => ErrorReply(400, string.Join("; ", result.ValidationErrors.Select(e => e.ErrorMessage))),
-            Ardalis.Result.ResultStatus.NotFound => ErrorReply(404, "There is no such Property."),
+            Ardalis.Result.ResultStatus.NotFound => ErrorReply(404, "There is no such record."),
             _ => ErrorReply(500, "The request could not be answered.")
         };
 }

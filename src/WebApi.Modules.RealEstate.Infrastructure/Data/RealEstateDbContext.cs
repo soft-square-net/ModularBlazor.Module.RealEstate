@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.RealEstate.Core.AgentAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LeadAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.LocationAggregate;
@@ -25,6 +26,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<AgentProfile> AgentProfiles => Set<AgentProfile>();
     public DbSet<ReviewOccurrence> ReviewOccurrences => Set<ReviewOccurrence>();
     public DbSet<AppliedReviewCommand> AppliedReviewCommands => Set<AppliedReviewCommand>();
     public DbSet<Location> Locations => Set<Location>();

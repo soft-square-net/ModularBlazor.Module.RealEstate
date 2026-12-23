@@ -37,13 +37,20 @@ public static class ResoMetadata
         var lookup = new XElement(Edm + "EntityType", new XAttribute("Name", "Lookup"),
             new XElement(Edm + "Key", new XElement(Edm + "PropertyRef", new XAttribute("Name", "LookupKey"))),
             Prop("LookupKey", "Edm.String", false), Prop("LookupName", "Edm.String"), Prop("LookupValue", "Edm.String"), Prop("StandardLookupValue", "Edm.String"));
+        XElement Entity(string name, string key, IReadOnlyList<(string Name, EdmKind Kind)> fields) =>
+            new(Edm + "EntityType", new XAttribute("Name", name), new XElement(Edm + "Key", new XElement(Edm + "PropertyRef", new XAttribute("Name", key))),
+                fields.Select(f => Prop(f.Name, Type(f.Kind), f.Name != key)));
+        var member = Entity("Member", "MemberKey", ResoMembers.MemberFields);
+        var office = Entity("Office", "OfficeKey", ResoMembers.OfficeFields);
         // Media is only reachable through Property?$expand=Media (contained), so it has no entity set of its own.
         var container = new XElement(Edm + "EntityContainer", new XAttribute("Name", "Default"),
             new XElement(Edm + "EntitySet", new XAttribute("Name", "Property"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Property")),
-            new XElement(Edm + "EntitySet", new XAttribute("Name", "Lookup"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Lookup")));
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Lookup"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Lookup")),
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Member"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Member")),
+            new XElement(Edm + "EntitySet", new XAttribute("Name", "Office"), new XAttribute("EntityType", $"{ResoModel.Namespace}.Office")));
         var document = new XDocument(new XElement(Edmx + "Edmx", new XAttribute("Version", "4.0"),
             new XElement(Edmx + "DataServices",
-                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, lookup, container))));
+                new XElement(Edm + "Schema", new XAttribute("Namespace", ResoModel.Namespace), property, media, lookup, member, office, container))));
         return document.Declaration is null ? "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + document.ToString(SaveOptions.DisableFormatting) : document.ToString();
     }
 }

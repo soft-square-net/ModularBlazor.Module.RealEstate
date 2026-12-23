@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.RealEstate.UseCases;
+using soft.square.net.WebApi.Modules.RealEstate.UseCases.Reso;
 using soft.square.net.WebApi.Modules.RealEstate.Web.Reso;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.WorkflowTests;
@@ -17,13 +18,13 @@ public sealed class ResoLimitAndBatchTests : IAsyncDisposable
 {
     private readonly List<WebApplication> _apps = [];
 
-    private async Task<HttpClient> StartAsync(int perMinute)
+    private async Task<HttpClient> StartAsync(int perMinute, Mediator.ISender? sender = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ResoRateLimiter>();
-        builder.Services.AddSingleton(Substitute.For<Mediator.ISender>());
+        builder.Services.AddSingleton(sender ?? Substitute.For<Mediator.ISender>());
         builder.Services.AddSingleton(Options.Create(new RealEstateOptions { ResoRequestsPerMinute = perMinute }));
         var app = builder.Build();
         ResoEndpoints.Map(app.MapGroup("/reso"));
@@ -93,6 +94,36 @@ public sealed class ResoLimitAndBatchTests : IAsyncDisposable
         (await client.PostAsync("/reso/$batch", Batch(Get("1", "Lookup"), Get("2", "Lookup"), Get("3", "Lookup")))).StatusCode.ShouldBe(HttpStatusCode.OK); // 3 of 5
         (await client.PostAsync("/reso/$batch", Batch(Get("1", "Lookup"), Get("2", "Lookup"), Get("3", "Lookup")))).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests); // 6 > 5
         (await client.GetAsync("/reso/Lookup")).StatusCode.ShouldBe(HttpStatusCode.OK); // the refused batch took nothing
+    }
+
+    [Fact]
+    public async Task MemberAndOfficeAreInTheServiceDocumentAndRefuseWhatTheyDoNotRead()
+    {
+        var client = await StartAsync(perMinute: 100);
+
+        (await client.GetStringAsync("/reso/")).ShouldContain("\"Member\"");
+        (await client.GetStringAsync("/reso/")).ShouldContain("\"Office\"");
+        (await client.GetAsync("/reso/Member?$filter=MemberKey%20eq%20'x'")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync("/reso/Office?$select=OfficeName")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync("/reso/Member?$top=abc")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync("/reso/Member('not-a-key')")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync("/reso/Office('x')?$select=OfficeName")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task MemberAnswersAPageWithTheCountAndNextLink()
+    {
+        var sender = Substitute.For<Mediator.ISender>();
+        var record = new System.Text.Json.Nodes.JsonObject { ["MemberKey"] = "k", ["MemberFullName"] = "Mona" };
+        sender.Send(Arg.Any<GetResoMembersQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new ValueTask<Ardalis.Result.Result<ResoPage>>(new ResoPage([record], 5, 1)));
+        var client = await StartAsync(perMinute: 100, sender);
+
+        var body = JsonDocument.Parse(await client.GetStringAsync("/reso/Member?$count=true")).RootElement;
+
+        body.GetProperty("@odata.count").GetInt32().ShouldBe(5);
+        body.GetProperty("value")[0].GetProperty("MemberFullName").GetString().ShouldBe("Mona");
+        body.GetProperty("@odata.nextLink").GetString()!.ShouldContain("$skip=1");
     }
 
     public async ValueTask DisposeAsync()

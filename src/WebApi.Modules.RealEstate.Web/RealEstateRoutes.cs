@@ -3,6 +3,7 @@ using Listings = soft.square.net.WebApi.Modules.RealEstate.Web.Listings;
 using Public = soft.square.net.WebApi.Modules.RealEstate.Web.Public;
 using Leads = soft.square.net.WebApi.Modules.RealEstate.Web.Leads;
 using Locations = soft.square.net.WebApi.Modules.RealEstate.Web.Locations;
+using Agents = soft.square.net.WebApi.Modules.RealEstate.Web.Agents;
 
 namespace soft.square.net.WebApi.Modules.RealEstate.Web;
 
@@ -47,6 +48,13 @@ public sealed class RealEstateRoutes : ICarterModule
         Locations.Rename.Map(locations);
         Locations.Delete.Map(locations);
         Locations.SeedEgypt.Map(locations);
+
+        var agents = app.MapGroup("/agent-profile").WithTags("Agent profile").AddEndpointFilter<RealEstateProblemsFilter>();
+
+        Agents.GetMine.Map(agents);
+        Agents.Consent.Map(agents);
+        Agents.Publish.Map(agents);
+        Agents.Withdraw.Map(agents);
 
         Public.PublicEndpoints.Map(app.MapGroup("/public").WithTags("Public").AddEndpointFilter<RealEstateProblemsFilter>());
         Review.ReviewEndpoints.Map(app.MapGroup("/workflow/listings"), app);

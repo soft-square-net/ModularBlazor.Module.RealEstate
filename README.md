@@ -410,10 +410,18 @@ Data Dictionary version it follows is 2.1 as far as the fields below go.
   `{"requests":[{"id":"1","method":"GET","url":"Property?$top=1"}]}` answers `{"responses":[{"id":"1","status":200,"headers":{...},"body":{...}}]}` in the same
   order, each with its own status (`$metadata` comes back as text). Only GET, only urls relative to the service root, no batch inside a batch, a 64 KB body at most;
   every request in it counts against the allowance. The multipart/mixed batch format is not supported.
-- **Not done (later parts of T6b):** the `Member` (agents), `Office` (agencies) and `OpenHouse` resources (agents are users and offices are
-  Organization units, so the data is not in this module, an agent's data is public only with consent, and there is no open-house record yet); partner sign-in
-  (OAuth 2 client credentials; today it is anonymous, as the public pages are); `$expand` other than Media; a count
-  with `$filter` on very large tenants has not been timed. Not tried against RESO's own test tools or a real partner.
+- **`Member` and `Office` (agents and agencies):** only agents who agreed to be listed, and only their name and agency. Both read `$top`, `$skip` and
+  `$count` (any other `$` option is a 400); `Member('key')` and `Office('key')` give one record. `MemberKey` is a key of its own, never the user id; `OfficeKey`
+  is the Organization unit's id (32 digits). Phone, email and everything else about a person are not in the feed and cannot be asked for. Nothing in
+  `Property` points at a `Member` yet (`ListAgentKey` is not published), so the two resources stand alone for now.
+- **How an agent gets in (opt-in, `realestate.write`):** `GET /agent-profile/consent?language=` gives the text beside the box; `PUT /agent-profile`
+  `{ "officeUnitId": "…", "consent": true, "language": "ar" }` agrees (again to change it); `GET /agent-profile` shows the entry; `DELETE /agent-profile`
+  withdraws and deletes it at once. The name is read from the agent's own account (never typed). The agency must be a unit they are a current member of, and
+  its name is the unit's title in the language asked (else any). Both are copied into the entry when the agent agrees, because the feed is anonymous and
+  cannot ask the identity service: if the account is renamed, the agent agrees again. The consent text and its time are kept with the entry.
+- **Not done (later parts of T6b):** the `OpenHouse` resource (there is no open-house record yet); partner sign-in (OAuth 2 client credentials; today it is
+  anonymous, as the public pages are); `ListAgentKey` and `ListOfficeKey` on `Property`; `$expand` other than Media; a count with `$filter` on very large
+  tenants has not been timed. A screen for agents to agree is not built (the API is). Not tried against RESO's own test tools or a real partner.
 
 ## Review workflow (phase T5c, R1: the module's side)
 
