@@ -38,13 +38,13 @@ public static class PublicHtml
     private static string PurposeName(string lang, ListingPurpose p) =>
         p == ListingPurpose.ForSale ? Text(lang, "للبيع", "For sale") : Text(lang, "للإيجار", "For rent");
 
-    public static string Describe(string lang, Listing l)
+    public static string Describe(string lang, Listing l, bool showPrice = true)
     {
         var parts = new List<string> { PurposeName(lang, l.Purpose), l.PropertyType };
         if (l.BedroomsTotal is { } beds) parts.Add(Text(lang, $"{Number(lang, beds)} غرف", $"{beds} bedrooms"));
         if (l.LivingArea is { } area) parts.Add($"{Number(lang, area)} {Text(lang, "م²", "m²")}");
         if (l.City is not null) parts.Add(l.City);
-        parts.Add(Price(lang, l));
+        if (showPrice) parts.Add(Price(lang, l));
         return string.Join(" · ", parts);
     }
 
@@ -70,7 +70,7 @@ public static class PublicHtml
     }
 
     /// <summary>The result cards (cover, badge, title, one line), shared by the search page and the widgets.</summary>
-    public static string Cards(string lang, string folder, IReadOnlyList<Listing> items, IReadOnlyDictionary<string, PublicAgency>? agencies = null)
+    public static string Cards(string lang, string folder, IReadOnlyList<Listing> items, IReadOnlyDictionary<string, PublicAgency>? agencies = null, string heading = "h2", bool showPrice = true)
     {
         var html = new StringBuilder();
         html.Append("<ul class=\"re-list\">");
@@ -81,8 +81,8 @@ public static class PublicHtml
                 html.Append("<a href=\"").Append(E($"{folder}/{l.Id}")).Append("\" tabindex=\"-1\"><img class=\"re-cover\" loading=\"lazy\" width=\"320\" height=\"200\" src=\"")
                     .Append(E(cover.Url)).Append("\" alt=\"").Append(E(cover.Caption ?? l.Title)).Append("\"></a>");
             html.Append(Badge(lang, l));
-            html.Append("<h2><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></h2><p class=\"meta\">")
-                .Append(E(Describe(lang, l))).Append("</p>").Append(ListedBy(lang, folder, l, agencies)).Append("</li>");
+            html.Append('<').Append(heading).Append("><a href=\"").Append(E($"{folder}/{l.Id}")).Append("\">").Append(E(l.Title)).Append("</a></").Append(heading).Append("><p class=\"meta\">")
+                .Append(E(Describe(lang, l, showPrice))).Append("</p>").Append(ListedBy(lang, folder, l, agencies)).Append("</li>");
         }
         return html.Append("</ul>").ToString();
     }

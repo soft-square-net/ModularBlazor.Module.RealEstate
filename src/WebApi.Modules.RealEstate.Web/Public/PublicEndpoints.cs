@@ -36,6 +36,13 @@ public static class PublicEndpoints
                 (await sender.Send(new GetPublicEntryQuery(id, lang), ct)).ToOkResult())
             .AllowAnonymous().WithName("RealEstate_PublicEntry").WithSummary("One listing that is on the market, public fields only (404 otherwise).");
 
+        pub.MapGet("/listings/{id:int}/card", async (HttpContext http, int id, ISender sender, CancellationToken ct, string? lang = null, string? @base = null, bool price = true) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new GetPublicListingCardQuery(id, lang, @base, price), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("RealEstate_PublicListingCard").WithSummary("One listing's card (an HTML fragment and its title) for a Content Designer post; 404 unless the listing is on the market. price=false leaves the price out.");
+
         pub.MapGet("/widgets/{type}", async (HttpContext http, string type, ISender sender, CancellationToken ct, string? lang = null, string? @base = null,
                 int limit = 4, string? purpose = null, string? city = null, string? propertyType = null) =>
             {

@@ -60,6 +60,29 @@ public sealed class GetPublicEntryHandler(IReadRepository<Listing> listings, IRe
 /// <summary>An HTML fragment for Module.Widgets to place in a page area.</summary>
 public sealed record PublicFragment(string Html);
 
+/// <summary>One listing's card for a post: the finished fragment, and the few fields a studio tile shows. Public fields only.</summary>
+public sealed record PublicListingCard(int Id, string Title, string Html);
+
+/// <summary>
+/// The card of one listing that is on the market (Active or Coming Soon, not hidden by the portal), for a Content Designer post.
+/// Anything else is NotFound, so the page leaves the block out. The title is a level-3 heading (the post's own title is level 1).
+/// <paramref name="ShowPrice"/> false leaves the price out of the line.
+/// </summary>
+public sealed record GetPublicListingCardQuery(int Id, string? Lang, string? Folder, bool ShowPrice = true) : IQuery<Result<PublicListingCard>>;
+
+public sealed class GetPublicListingCardHandler(IReadRepository<Listing> listings, IReadRepository<PortalAgency> agencies) : IQueryHandler<GetPublicListingCardQuery, Result<PublicListingCard>>
+{
+    public async ValueTask<Result<PublicListingCard>> Handle(GetPublicListingCardQuery q, CancellationToken ct)
+    {
+        var l = await listings.FirstOrDefaultAsync(new ListingReadByIdSpec(q.Id), ct);
+        if (l is null || l.PortalHiddenAt is not null || !ListingStatuses.IsPublishing(l.Status)) return Result.NotFound();
+        var lang = PublicHtml.IsArabic(q.Lang) ? "ar" : "en";
+        var folder = GetPublicPageHandler.SafeFolder(q.Folder);
+        var agencyNames = l.SourceName is null ? null : await PublicAgencies.LoadAsync(agencies, lang, ct);
+        return new PublicListingCard(l.Id, l.Title, PublicHtml.Cards(lang, folder, [l], agencyNames, "h3", q.ShowPrice));
+    }
+}
+
 /// <summary>
 /// A listing widget: <c>featured</c> (promoted listings) or <c>latest</c> (newest on the market), at most <paramref name="Limit"/> (1 to 12, default 4),
 /// optionally for one purpose (<c>sale</c> or <c>rent</c>), city and property type. An unknown type is NotFound; an empty result is an empty fragment.

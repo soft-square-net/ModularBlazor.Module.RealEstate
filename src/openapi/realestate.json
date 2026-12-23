@@ -2074,6 +2074,61 @@
         }
       }
     },
+    "/api/realestate/public/listings/{id}/card": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "One listing's card (an HTML fragment and its title) for a Content Designer post; 404 unless the listing is on the market. price=false leaves the price out.",
+        "operationId": "RealEstate_PublicListingCard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "price",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicListingCard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realestate/public/widgets/{type}": {
       "get": {
         "tags": [
@@ -4252,6 +4307,26 @@
             "type": "string"
           },
           "path": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicListingCard": {
+        "required": [
+          "id",
+          "title",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "html": {
             "type": "string"
           }
         }
