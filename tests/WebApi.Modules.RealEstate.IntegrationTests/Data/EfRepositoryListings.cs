@@ -4,6 +4,8 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate;
 using soft.square.net.WebApi.Modules.RealEstate.Core.ListingAggregate.Specifications;
 
+using Web = soft.square.net.WebApi.Modules.RealEstate.Web;
+
 namespace soft.square.net.WebApi.Modules.RealEstate.IntegrationTests.Data;
 
 /// <summary>The module's mapping and specifications through the platform's repository, on a real database.</summary>
@@ -274,6 +276,49 @@ public sealed class EfRepositoryListings : IDisposable
         var search = await handler.Handle(new("en", "/en/properties", "", 1, null), Ct);
         search.Value.Html.ShouldContain("class=\"re-cover\"");
         search.Value.Html.ShouldContain("https://cdn.example/new.jpg");
+    }
+
+    [Fact]
+    public async Task TheListingsLookupSearchesTheMarketAndStillResolvesWhatLeftIt()
+    {
+        var active = await AddAsync(Details(title: "Active one", city: "Giza"), status: ListingStatus.Active);
+        var soon = await AddAsync(Details(title: "Soon one"), status: ListingStatus.ComingSoon);
+        var sold = await AddAsync(Details(title: "Sold one"), status: ListingStatus.Active);
+        var draft = await AddAsync(Details(title: "Draft one"));
+        Listing hidden;
+        await using (var context = _database.For("acme"))
+            hidden = await new EfRepository<Listing>(context).AddAsync(
+                Listing.Import("agent-1", Details(title: "Hidden one"), ListingStatus.Active, Now, sourceName: "Partner"), Ct);
+        await AddAsync(Details(title: "Other tenant"), tenant: "globex", status: ListingStatus.Active);
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Listing>(context);
+            var listing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(hidden.Id), Ct))!;
+            listing.SetPortalHidden(true, null, Now);
+            await repo.UpdateAsync(listing, Ct);
+            var closing = (await repo.FirstOrDefaultAsync(new ListingByIdSpec(sold.Id), Ct))!;
+            closing.ChangeStatus(ListingStatus.Closed, 1_000_000m, Now);
+            await repo.UpdateAsync(closing, Ct);
+        }
+
+        await using var read = _database.For("acme");
+        var db = read;
+        // search and query: the market only
+        (await Web.Lookups.ListingLookupRow.Query(db, onlyOnMarket: true).Select(r => r.Id).ToListAsync(Ct))
+            .Order().ShouldBe([active.Id, soon.Id]);
+        // resolving keys: also what left the market, marked, but never a draft
+        var keys = await Web.Lookups.ListingLookupRow.Query(db, onlyOnMarket: false).ToListAsync(Ct);
+        keys.Select(r => r.Id).Order().ShouldBe([active.Id, soon.Id, sold.Id, hidden.Id]);
+        keys.Single(r => r.Id == sold.Id).OnMarket.ShouldBeFalse();
+        keys.Single(r => r.Id == hidden.Id).OnMarket.ShouldBeFalse();
+        keys.Single(r => r.Id == active.Id).OnMarket.ShouldBeTrue();
+        keys.Single(r => r.Id == active.Id).City.ShouldBe("Giza");
+        keys.Select(r => r.Id).ShouldNotContain(draft.Id);
+
+        Web.Lookups.RealEstateLookups.ListsOnlyOnMarket("/api/realestate/lookups/listings").ShouldBeTrue();
+        Web.Lookups.RealEstateLookups.ListsOnlyOnMarket("/api/realestate/lookups/listings/query/").ShouldBeTrue();
+        Web.Lookups.RealEstateLookups.ListsOnlyOnMarket("/api/realestate/lookups/listings/keys").ShouldBeFalse();
+        Web.Lookups.RealEstateLookups.ListsOnlyOnMarket(null).ShouldBeFalse();
     }
 
     [Fact]

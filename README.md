@@ -407,6 +407,13 @@ that are on the market (Active, Coming Soon) and only public fields: no owner, a
 The readers (the Seo, Widgets and Search PRs of phase T6) call these through the gateway. The module's own events (`realestate.listing-*.v1`)
 already tell Search when to re-read an entry.
 
+**The `realestate.listings` lookup** (`GET /api/realestate/lookups/listings`, served by the host; needs `realestate.read`) lists the
+listings on the public site (Active or Coming Soon, not hidden by the portal), newest first, for a Dynamic Fields `Lookup` property: the
+picker of the listing block of a post (phase L2 of [the listing-card plan](docs/t10-listing-card-block-plan.md)). Key = the listing id, text = its
+title; searched on the title and the city; filters purpose, type and city. Resolving keys (a stored pick) also answers a listing that left the
+market, with its title marked "(not on the market)" / "(غير معروض)"; a draft or one in review is never answered. The row has public fields
+only (no price, agent, owner or lead data). A caller who holds `realestate.read` only on a unit (not tenant-wide) cannot use it, like the menu links.
+
 ## RESO Web API (phase T6b, parts 1 and 2)
 
 A **read-only subset** of the RESO Web API (OData v4) under `/api/realestate/reso`, so a portal or another system can pull the listings
